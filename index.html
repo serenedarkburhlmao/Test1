@@ -140,6 +140,16 @@ html:lang(zh){font-family:system-ui,sans-serif}
   :is(html:lang(ja),html:lang(en)) .brand h1{display:none}
 }
 #titleDlg .card,#pauseDlg .card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
+.expand-setting{display:flex!important;align-items:center;justify-content:space-between;gap:14px;margin:12px 0 16px;padding:13px 14px;border:1.5px solid #e8d3b5;border-radius:14px;background:#fffaf1;color:#76513a;text-align:left;cursor:pointer;min-height:62px;position:relative;z-index:2}
+.expand-setting span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.expand-setting strong{font-size:15px;font-weight:800}
+.expand-setting small{font-size:11px;line-height:1.35;color:#98765d}
+.expand-setting input{appearance:none;-webkit-appearance:none;width:48px;height:28px;flex:0 0 48px;border:0;border-radius:99px;background:#c9c0b4;position:relative;cursor:pointer;transition:background .18s ease;outline:2px solid #b9a58f;outline-offset:1px}
+.expand-setting input::before{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .18s ease}
+.expand-setting input:checked{background:#45a66c;outline-color:#338c58}
+.expand-setting input:checked::before{transform:translateX(20px)}
+.expand-setting input:focus-visible{outline:3px solid #d49a36;outline-offset:3px}
+
 </style>
 
 <style>
@@ -205,6 +215,10 @@ html:lang(zh){font-family:system-ui,sans-serif}
 </div>
 <div class="dialog" id="pauseDlg"><div class="card">
   <p class="sub" id="pauseSub">레벨 1</p><h2 data-i18n="pause">일시정지</h2>
+  <label class="expand-setting" for="autoExpandToggle">
+    <span><strong>Auto-expand board</strong><small id="autoExpandState">ON · grows upward, away from the pieces</small></span>
+    <input id="autoExpandToggle" type="checkbox" role="switch" aria-label="Auto-expand board" checked>
+  </label>
   <button class="primary" id="resumeBtn" data-i18n="resume">계속하기</button>
   <button class="secondary" id="restartBtn" data-i18n="restart">이 판 다시 하기</button>
   <button class="secondary" id="replayBtn" hidden data-i18n="replay">지난 판 다시 하기</button>
@@ -450,24 +464,38 @@ function shapeKey(cells) { // rotation/reflection invariant key
   return best;
 }
 function generatePuzzle(spec) {
-  const { n, k, left } = TIERS[spec.tier]; const r = rngFrom(spec.seed);
-  const maxSize = Math.min(9, Math.ceil(n * n / k * 1.55)), minSize = 3;
-  for (let attempt = 0; attempt < 600; attempt++) {
-    const regions = partition(n, k, r); if (!regions) continue;
+  // Guaranteed-solvable mode: partition every board cell into a real piece.
+  // The saved region origins are the proof of at least one complete solution.
+  const { n, k } = TIERS[spec.tier];
+  const r = rngFrom(spec.seed);
+  const minSize = 2, maxSize = Math.max(4, Math.ceil(n * n / k * 1.7));
+  for (let attempt = 0; attempt < 1200; attempt++) {
+    const regions = partition(n, k, r);
+    if (!regions) continue;
     const shapes = regions.map(normCells);
     if (shapes.some(s => s.cells.length < minSize || s.cells.length > maxSize || s.w > 5 || s.h > 5)) continue;
-    const keys = shapes.map(s => shapeKey(s.cells)); if (new Set(keys).size < shapes.length - 1) continue;
-    const decoys = [];
-    for (let i = 0; i < left; i++) {
-      const base = shapes[r() * shapes.length | 0].cells.length;
-      const size = clamp(base + (r() < 0.5 ? 0 : r() < 0.5 ? -1 : 1), minSize, maxSize);
-      decoys.push(randomPoly(size, r));
+    const pieces = shapes.map(s => ({
+      cells: s.cells.map(c => [c[0], c[1]]), w: s.w, h: s.h,
+      sols: [{ x: s.x0, y: s.y0 }]
+    }));
+    // Defensive invariant: every board cell belongs to exactly one generated piece.
+    const covered = new Uint8Array(n * n);
+    let valid = true;
+    for (const p of pieces) for (const [x, y] of p.cells) {
+      const i = (p.sols[0].y + y) * n + p.sols[0].x + x;
+      if (i < 0 || i >= covered.length || covered[i]) { valid = false; break; }
+      covered[i] = 1;
     }
-    const pieces = shapes.map(s => ({ cells: s.cells, w: s.w, h: s.h, sols: [{ x: s.x0, y: s.y0 }] }))
-      .concat(decoys.map(d => ({ cells: d.cells, w: d.w, h: d.h, sols: [null] })));
-    return { n, pieces };
+    if (valid && covered.every(v => v === 1)) return { n, pieces };
   }
-  return dataPuzzle({ tier: spec.tier, set: spec.seed % 8, t: spec.seed % 8 });
+  // Deterministic fallback still partitions the entire board; it never adds decoys.
+  const regions = partition(n, k, rngFrom(hash32(spec.seed ^ 0x51f15e)));
+  if (!regions) throw new Error('Unable to generate a complete puzzle partition');
+  const pieces = regions.map(region => {
+    const s = normCells(region);
+    return { cells: s.cells, w: s.w, h: s.h, sols: [{ x: s.x0, y: s.y0 }] };
+  });
+  return { n, pieces };
 }
 function dataPuzzle(spec) {
   const st = PUZZLES[spec.tier], set = st.sets[spec.set], t = spec.t;
@@ -735,9 +763,17 @@ function packAllWholePieces(pieces, minN) {
   }
 }
 function buildPuzzle(spec) {
-  const toBase=puz=>({n:puz.n,pieces:puz.pieces.map(q=>({cells:q.cells,w:q.w,h:q.h,sol:q.sols[0]||null}))});
-  const base=toBase(spec.src==='data'?dataPuzzle(spec):generatePuzzle(spec));
-  return packAllWholePieces(base.pieces.map(q=>({cells:q.cells,w:q.w,h:q.h,sol:q.sol})),base.n);
+  // Use the exact-cover partition for every level, including levels that used
+  // to load hand-authored sets. Every cell is covered once; no decoy pieces.
+  const base = generatePuzzle(spec);
+  return {
+    n: base.n,
+    cuts: 999999,
+    pieces: base.pieces.map(q => ({
+      cells: q.cells, w: q.w, h: q.h,
+      sol: q.sols && q.sols[0] ? { x: q.sols[0].x, y: q.sols[0].y } : null
+    }))
+  };
 }
 
 
@@ -840,7 +876,7 @@ function blobMesh(w, d, op = 0.35) {
 }
 
 /* ---------- 3. board tray ---------- */
-const BOARD = { group: new THREE.Group(), n: 4, S: 4.76, cs: 1, surf: 0.2, rail: 0.38 };
+const BOARD = { group: new THREE.Group(), n: 4, S: 4.76, cs: 1, surf: 0.2, rail: 0.38, offsetX: 0, offsetZ: 0 };
 scene.add(BOARD.group);
 const woodTex = canvasTex(512, 512, (c, w, h) => {
   const r = rngFrom(5); const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#e0a463'); g.addColorStop(1, '#c9853f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
@@ -896,7 +932,7 @@ function buildTray(n, group, withShadow = true) {
 const RAIL_TOP = BOARD.surf + 0.205;
 function buildBoard(n) {
   BOARD.n = n; BOARD.cs = INSET / n; BOARD.S = INSET + BOARD.rail * 2;
-  buildTray(n, BOARD.group, true); BOARD.group.position.set(0, 0, 0); BOARD.group.visible = true;
+  buildTray(n, BOARD.group, true); BOARD.group.position.set(BOARD.offsetX || 0, 0, BOARD.offsetZ || 0); BOARD.group.visible = true;
 }
 
 /* ---------- 4. the bin ---------- */
@@ -1819,7 +1855,7 @@ function computeLayout(snap = true) {
   BIN.scale = binScale; BIN.root.scale.setScalar(binScale); BIN.root.rotation.y = -Math.PI * 0.42;
   G.layout = { portrait, S, regionW, rx0, rz0, rackBottom, bx, bz, binR, binHw, aspect };
   const pts = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(V3(sx * S / 2, 0.45, sz * S / 2));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(V3(sx * S / 2 + (BOARD.offsetX || 0), 0.45, sz * S / 2 + (BOARD.offsetZ || 0)));
   for (const p of order) { const sp = p.spot; pts.push(V3(sp.x - p.w * s / 2 - 0.15, 0.5, sp.z - p.h * s / 2 - 0.1), V3(sp.x + p.w * s / 2 + 0.15, 0.5, sp.z + p.h * s / 2 + 0.15)); }
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; pts.push(V3(bx + Math.cos(a) * binR, binHw + 0.3 * binScale, bz + Math.sin(a) * binR)); }
   pts.push(V3(bx, binHw * 0.45, bz + binR));
@@ -2037,22 +2073,51 @@ const filled = () => G.pieces.reduce((a, p) => a + (p.pos ? p.cells.length : 0),
 const isFull = () => cellCount() > 0 && filled() >= cellCount();
 function occupied(except) { const s = new Set(); for (const p of G.pieces) if (p !== except && p.pos) for (const [u, v] of p.cells) s.add((p.pos.x + u) + ',' + (p.pos.y + v)); return s; }
 function fits(p, x, y) { const occ = occupied(p), n = G.N; return p.cells.every(([u, v]) => x + u >= 0 && y + v >= 0 && x + u < n && y + v < n && !occ.has((x + u) + ',' + (y + v))); }
+function autoExpandEnabled() {
+  try { return localStorage.getItem('bp.autoExpand') !== 'off'; } catch (e) { return true; }
+}
+function syncAutoExpandToggle() {
+  const el = $('#autoExpandToggle');
+  const on = autoExpandEnabled();
+  if (el) { el.checked = on; el.setAttribute('aria-checked', String(on)); }
+  const state = $('#autoExpandState');
+  if (state) state.textContent = on ? 'ON · grows upward, away from the pieces' : 'OFF · board stays fixed';
+}
+const autoExpandToggle = $('#autoExpandToggle');
+if (autoExpandToggle) {
+  syncAutoExpandToggle();
+  autoExpandToggle.addEventListener('change', () => {
+    try { localStorage.setItem('bp.autoExpand', autoExpandToggle.checked ? 'on' : 'off'); } catch (e) { }
+    syncAutoExpandToggle();
+    SND.ui && SND.ui();
+  });
+}
 function expandBoardToFit(p, x, y) {
+  if (!autoExpandEnabled()) return null;
   const oldN = G.N, cs = BOARD.cs;
-  const overflow = Math.max(0, -x, -y, x + p.w - oldN, y + p.h - oldN);
-  if (!overflow) return {x,y};
-  // Grow equally on all four sides so the board stays centered in the scene.
-  const pad = Math.ceil(overflow) + 1;
-  const shift = pad, newN = oldN + pad * 2;
+  const topOverflow = Math.max(0, -y);
+  const sideOverflow = Math.max(0, -x, x + p.w - oldN);
+  const bottomOverflow = Math.max(0, y + p.h - oldN);
+  // The expansion edge is deliberately kept at the top of the screen;
+  // never grow into the piece-rack area below the board.
+  if (bottomOverflow > 0) return null;
+  const pad = Math.max(topOverflow ? Math.ceil(topOverflow) + 1 : 0,
+                       sideOverflow ? 2 * (Math.ceil(sideOverflow) + 1) : 0);
+  if (!pad) return { x, y };
+  const shiftX = Math.ceil(pad / 2), shiftY = pad, newN = oldN + pad;
   if (newN > 64) { say('hint.adjust', true); return null; }
-  for (const q of G.pieces) if (q.pos) { q.pos.x += shift; q.pos.y += shift; }
+  for (const q of G.pieces) if (q.pos) { q.pos.x += shiftX; q.pos.y += shiftY; }
   if (G.plan) for (const k of Object.keys(G.plan)) {
     const t = G.plan[k];
-    if (t && t.pos) { t.pos.x += shift; t.pos.y += shift; }
+    if (t && t.pos) { t.pos.x += shiftX; t.pos.y += shiftY; }
     if (t && t.keep) for (const side of Object.keys(t.keep)) if (t.keep[side]) {
-      t.keep[side].x += shift; t.keep[side].y += shift;
+      t.keep[side].x += shiftX; t.keep[side].y += shiftY;
     }
   }
+  // Preserve the old board's world-space cells while adding new rows only
+  // toward negative Z (the upper side, away from the rack/bin).
+  BOARD.offsetX += (pad / 2 - shiftX) * cs;
+  BOARD.offsetZ -= (pad / 2) * cs;
   G.N = newN;
   INSET = cs * newN;
   buildBoard(newN);
@@ -2066,7 +2131,7 @@ function expandBoardToFit(p, x, y) {
   computeLayout(false);
   BIN.root.position.set(BIN.tgt.x, 0, BIN.tgt.z);
   if (G.camGame) camMove(G.camGame, 0.55, smoother);
-  return {x:x+shift,y:y+shift};
+  return { x: x + shiftX, y: y + shiftY };
 }
 
 const samePlace = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y;
@@ -2128,8 +2193,8 @@ function findHint(preferred) {
   }
   return { kind: 'stuck' };
 }
-function gridWorld(p, pos, out = V3()) { const n = G.N, cs = BOARD.cs; return out.set((-n / 2 + pos.x + p.w / 2) * cs, BOARD.surf, (-n / 2 + pos.y + p.h / 2) * cs); }
-function overBoardXZ(x, z) { const h = INSET / 2 + Math.max(0.8, BOARD.cs * 4); return Math.abs(x) <= h && Math.abs(z) <= h; }
+function gridWorld(p, pos, out = V3()) { const n = G.N, cs = BOARD.cs; return out.set((-n / 2 + pos.x + p.w / 2) * cs + (BOARD.offsetX || 0), BOARD.surf, (-n / 2 + pos.y + p.h / 2) * cs + (BOARD.offsetZ || 0)); }
+function overBoardXZ(x, z) { const h = INSET / 2 + Math.max(0.8, BOARD.cs * 4); return Math.abs(x - (BOARD.offsetX || 0)) <= h && Math.abs(z - (BOARD.offsetZ || 0)) <= h; }
 
 /* ---------- 11. character animation ---------- */
 const _v = V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -2245,6 +2310,7 @@ function clearPieces() {
 }
 function setupLevel(L) {
   clearPieces(); clearPuddles();
+  BOARD.offsetX = 0; BOARD.offsetZ = 0;
   G.level = L; G.spec = levelSpec(L); const puz = buildPuzzle(G.spec); G.N = puz.n;
   G.cutsTotal = G.cutsLeft = 999999;
   const r = rngFrom(G.spec.seed ^ 0x5bd1e995);
@@ -2581,7 +2647,7 @@ canvas.addEventListener('pointerdown', e => {
   if (!p) {
     if (G.selected && G.mode === 'play') {
       const hit = planeHit(e.clientX, e.clientY, BOARD.surf);
-      if (hit && overBoardXZ(hit.x, hit.z) && !isFull()) { const n = G.N, cs = BOARD.cs; tapPlace(G.selected, Math.floor(hit.x / cs + n / 2), Math.floor(hit.z / cs + n / 2)); }
+      if (hit && overBoardXZ(hit.x, hit.z) && !isFull()) { const n = G.N, cs = BOARD.cs; tapPlace(G.selected, Math.floor((hit.x - (BOARD.offsetX || 0)) / cs + n / 2), Math.floor((hit.z - (BOARD.offsetZ || 0)) / cs + n / 2)); }
       else if (G.selected.pos) removeFromBoard(G.selected, true);
       else deselect();
     }
@@ -2644,7 +2710,7 @@ function dragTo(cx, cy) {
   p.sc = sc; p.wp.set(wx, rise * (hoverY - heldLift), wz);
   p.m.root.position.set(wx, p.wp.y + heldLift, wz);
   p.m.root.scale.setScalar(sc);
-  const x = (wx - p.w / 2 * sc) / cs + n / 2, y = (wz - p.h / 2 * sc) / cs + n / 2;
+  const x = (wx - (BOARD.offsetX || 0) - p.w / 2 * sc) / cs + n / 2, y = (wz - (BOARD.offsetZ || 0) - p.h / 2 * sc) / cs + n / 2;
   h.raw = h.overBoard ? { x: Math.round(x), y: Math.round(y) } : null;
   h.cand = h.overBoard ? localDrop(p, x, y, h.cand) : null;
   const raw = h.raw;
@@ -2788,7 +2854,7 @@ function showGhost(p, at, ok) {
     p.m.ghost = { group, fill, line };
   }
   const g = p.m.ghost; g.group.visible = true; const w = gridWorld(p, at); g.group.position.set(w.x, BOARD.surf + 0.004, w.z); g.group.scale.setScalar(BOARD.cs);
-  g.fill.material.color.setHex(ok ? 0xfff6d8 : 0xff6a55); g.fill.material.opacity = ok ? 0.62 : 0.4; g.line.material.color.setHex(ok ? 0xffffff : 0xff3b2a);
+  g.fill.material.color.setHex(ok ? 0xfff6d8 : 0xff6a55); g.fill.material.opacity = ok ? 0.22 : 0.12; g.line.material.color.setHex(ok ? 0xffffff : 0xff3b2a); g.line.material.opacity = ok ? 0.72 : 0.48;
 }
 function hideGhost(p) { if (p.m && p.m.ghost) { disposeGhost(p); } }
 let guideObjs = null, selHalo = null;
@@ -4543,6 +4609,7 @@ $('#soundBtn').addEventListener('click', () => { SND.unlock(); SND.toggle(); sou
 soundUI();
 function pauseGame() {
   if (G.paused || G.mode === 'title' || $('#clearDlg').classList.contains('open')) return; // the clear card already stops play; a pause card would open hidden under it
+  syncAutoExpandToggle();
   replayButtons();
   $('#restartBtn').disabled = $('#replayBtn').disabled = !!G.restartSweep || G.restartQueued;
   if (G.hold) { const h = G.hold; endDrag(h.lastX, h.lastY, true); }
@@ -4769,7 +4836,7 @@ window.__bp = { meatTex: ci => meatTextures(ci), meatCount: () => meatCache.size
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Offline cache registration failed:', err));
+    navigator.serviceWorker.register('./sw.js?v=10', { updateViaCache: 'none' }).catch(err => console.warn('Offline cache registration failed:', err));
   });
 }
 </script>

@@ -1,0 +1,13 @@
+BLOCK PUZZLE — UPDATE V10
+
+Replace the existing root-level files in the Test1 GitHub Pages repository with the files in this package.
+Do not upload this folder as a nested folder. In GitHub, open the repository root and replace index.html and sw.js (and keep the other existing game assets; this package also includes the matching assets).
+
+V10 changes:
+- Pause menu now shows a large, visible Auto-expand board ON/OFF switch directly below the Pause heading.
+- Switch state is saved in localStorage and restored when the game is reopened.
+- When enabled, the board expands toward the top of the screen, away from the piece rack. The lower edge stays anchored so new board area does not consume the piece-rack area.
+- Drag preview opacity is reduced to avoid darkening pieces underneath.
+- Service worker cache is v10; the registration URL also carries ?v=10 to request the updated worker.
+
+After committing, open https://serenedarkburhlmao.github.io/Test1/ and reload. If Chrome still shows the old page, clear site data for serenedarkburhlmao.github.io once.

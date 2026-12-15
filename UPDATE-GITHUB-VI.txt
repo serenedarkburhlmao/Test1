@@ -3,10 +3,20 @@ CAP NHAT BLOCK PUZZLE LEN GITHUB
 1) Mo repository Test1 tren Chrome va dang nhap GitHub.
 2) Mo tab Code.
 3) Chon Add file > Upload files.
-4) Giai nen goi ZIP nay tren may. Vao thu muc block-puzzle-main va chon TAT CA file ben trong (index.html, messages.js, game-i18n.js, sw.js, cac anh va manifest).
-5) Keo cac file vao trang Upload files cua repository, dam bao index.html nam o thu muc goc repository (khong nam trong thu muc con).
+4) Giai nen ZIP nay. Chon TAT CA file ben trong (index.html, messages.js, game-i18n.js, sw.js, cac anh va manifest).
+5) Tai cac file len thu muc goc repository, thay file cu neu duoc hoi. Dam bao index.html nam o thu muc goc.
 6) Chon Commit changes.
-7) Mo Settings > Pages de xem branch/folder dang publish. Neu dang dung main / (root), cac file phai nam o goc.
-8) Cho GitHub Pages deploy xong. Tren Chrome Android, mo website > thong tin trang > Site settings > Clear data (hoac xoa du lieu/cache cua site), sau do mo lai website.
+7) Cho GitHub Pages deploy xong.
+8) Tren Chrome Android, mo website > Site settings > Clear data, sau do mo lai website de bo cache cu.
 
-Luu y: Goi nay la bo source da sua de tai len GitHub. No KHONG tu ghi commit vao tai khoan GitHub cua ban.
+THAY DOI GAMEPLAY
+- Moi level duoc chia tu truoc thanh cac manh ngau nhien phu kin chinh xac toan bo ban co.
+- Khong co manh thua/decoy; tong dien tich cac manh bang dien tich ban co.
+- Vi tri giai duoc luu truoc khi xao tron, nen moi level co it nhat mot loi giai nguyen manh, khong can cat hay Shape Editor.
+- Tat ca level dung bo sinh manh moi, ke ca nhung level truoc day dung puzzle co san.
+- Shape Editor va cat van duoc giu lai nhu cong cu tuy chon.
+- Tinh nang tu mo rong ban co khi tha manh ra ngoai duoc giu lai va co cong tac bat/tat trong menu Tam dung.
+- Mac dinh tu mo rong dang bat de giu hanh vi cu. Tat di neu muon ban co co dinh.
+- Service worker cache: block-puzzle-shape-v9.
+
+Luu y: Goi nay la bo source de tai len GitHub; no khong tu commit vao tai khoan GitHub.
