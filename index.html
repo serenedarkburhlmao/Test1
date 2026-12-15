@@ -134,6 +134,45 @@ html:lang(zh){font-family:system-ui,sans-serif}
   :is(html:lang(ja),html:lang(en)) .brand h1{display:none}
 }
 #titleDlg .card,#pauseDlg .card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
+
+/* Final mobile layout fix: keep instructions full-width above the controls. */
+@media (max-width: 560px) {
+  main { grid-template-rows: auto minmax(0, 1fr) auto !important; }
+  footer {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    align-items: center !important;
+    justify-content: stretch !important;
+    gap: 8px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 9px 14px calc(9px + env(safe-area-inset-bottom)) !important;
+  }
+  #hint {
+    display: block !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: normal !important;
+    word-break: normal !important;
+    overflow-wrap: break-word !important;
+    line-height: 1.35 !important;
+    min-height: 0 !important;
+  }
+  .tools {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+    flex-wrap: nowrap !important;
+  }
+  #cutBtn { white-space: nowrap !important; }
+}
 </style>
 </head>
 <body>
@@ -2769,6 +2808,14 @@ function cutUI() {
   b.disabled = !on && !(G.mode === 'play' && G.cutsLeft > 0 && !isFull() && !G.dropping);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
 }
+// Keep the compact infinity glyph even if a language/UI refresh rewrites the label.
+const cutLabelObserver = new MutationObserver(() => {
+  const label = document.getElementById('cutN');
+  if (label && label.textContent !== '∞') label.textContent = '∞';
+});
+const cutLabelNode = document.getElementById('cutN');
+if (cutLabelNode) cutLabelObserver.observe(cutLabelNode, { childList: true, characterData: true, subtree: true });
+
 function enterCutMode() {
   if (G.mode !== 'play' || G.cutsLeft <= 0 || isFull() || G.hold || G.dropping) return;
   deselect(); const gd = G.guide; hideGuide();
