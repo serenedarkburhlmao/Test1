@@ -5,7 +5,6 @@
 <meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#fff7ea">
-<meta name="bp-build" content="FULL-FIXED-v4-mobile-shadow-infinity">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="application-name" content="Block Puzzle">
 <meta name="apple-mobile-web-app-title" content="Block Puzzle">
@@ -130,7 +129,11 @@ html:lang(zh){font-family:system-ui,sans-serif}
 :is(html:lang(ja),html:lang(zh)) #hint{word-break:normal;line-break:strict}
 @media (max-width:520px){
   main{grid-template-columns:minmax(0,1fr)}
-  #hint{min-width:0;overflow-wrap:anywhere}
+  /* On phones, give the instruction its own row instead of squeezing it
+     beside the full-width tool cluster. */
+  footer{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:8px}
+  #hint{display:block;width:100%;min-width:0;min-height:1.5em;line-height:1.35;word-break:normal;overflow-wrap:break-word}
+  .tools{width:100%;min-width:0;display:flex;justify-content:flex-start;flex-wrap:wrap;gap:8px}
   .brand h1{overflow:hidden;text-overflow:ellipsis}
 }
 @media (max-width:480px){
@@ -148,42 +151,6 @@ html:lang(zh){font-family:system-ui,sans-serif}
 #shapeDlg .shape-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 #shapeDlg .shape-count{text-align:center;font-weight:700}
 #shapeBtn{white-space:nowrap}
-
-/* Mobile footer: reserve a full-width row for the instruction, controls below. */
-@media (max-width: 560px) {
-  main { grid-template-rows: auto minmax(0, 1fr) auto !important; }
-  footer {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) !important;
-    grid-template-rows: auto auto !important;
-    align-items: center !important;
-    justify-content: stretch !important;
-    gap: 8px !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    padding: 9px 14px calc(9px + env(safe-area-inset-bottom)) !important;
-  }
-  #hint {
-    display: block !important;
-    grid-column: 1 !important; grid-row: 1 !important;
-    width: 100% !important; min-width: 0 !important; max-width: none !important;
-    white-space: normal !important; word-break: normal !important;
-    overflow-wrap: break-word !important;
-    line-height: 1.35 !important; min-height: 0 !important;
-  }
-  .tools {
-    grid-column: 1 !important; grid-row: 2 !important;
-    display: flex !important; width: 100% !important; min-width: 0 !important;
-    justify-content: flex-end !important; flex-wrap: nowrap !important;
-  }
-  #cutBtn { white-space: nowrap !important; flex: 0 0 auto !important; }
-  #count { flex: 0 0 auto !important; }
-}
-@media (max-width: 380px) {
-  footer { padding-left: 10px !important; padding-right: 10px !important; }
-  .tools { gap: 5px !important; }
-  #cutBtn { padding-left: 8px !important; padding-right: 9px !important; }
-}
 </style>
 
 </head>
@@ -216,7 +183,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
 <footer>
   <span id="hint" role="status"></span>
   <div class="tools">
-    <button id="cutBtn" aria-pressed="false" aria-label="Unlimited cuts" title="Unlimited cuts" hidden><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M8.3 7.9 20 18.2M8.3 16.1 20 5.8"/></svg><b id="cutN"></b></button>
+    <button id="cutBtn" aria-pressed="false" data-i18n-aria-label="cut" aria-label="가위로 자르기" data-i18n-title="cut" title="가위로 자르기" hidden><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M8.3 7.9 20 18.2M8.3 16.1 20 5.8"/></svg><b id="cutN"></b></button>
     <button id="helpBtn" aria-pressed="false" data-i18n="hint">힌트</button>
     <button id="shapeBtn" type="button">Shape</button>
     <span id="count"></span>
@@ -299,8 +266,8 @@ html:lang(zh){font-family:system-ui,sans-serif}
   <button class="secondary" id="pickBack" data-i18n="back">돌아가기</button>
 </div></div>
 <button id="reload" data-i18n="reload">화면을 다시 불러오기</button>
-<script src="game-i18n.js?v=3"></script>
-<script src="messages.js?v=3"></script>
+<script src="game-i18n.js?v=2"></script>
+<script src="messages.js?v=2"></script>
 <script>
 const gameText = createGameI18n({
   messages: blockPuzzleMessages,
@@ -1691,8 +1658,8 @@ function buildModel(p, src) {
   }
   // shadow
   const st = shadowTexture(p);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(st.W, st.H), new THREE.MeshBasicMaterial({ map: st.tex, color: SHADOW_COLOR, transparent: true, opacity: 0.5, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = 2; scene.add(shadow);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(st.W, st.H), new THREE.MeshBasicMaterial({ map: st.tex, color: SHADOW_COLOR, transparent: true, opacity: 0.27, depthTest: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.renderOrder = -1; scene.add(shadow);
   scene.add(root);
   p.m = { root, body, slab, capMat, sideMat, face, pupils, legs, arms, shadow, limbMat, armMat, topTex, shTex: st.tex, geo, mold: null, col };
 }
@@ -2243,7 +2210,7 @@ function placeShadow(p, surfY, lift) {
   m.shadow.position.set(p.wp.x + 0.07 + lift * 0.18, surfY + 0.006, p.wp.z + 0.1 + lift * 0.28);
   m.shadow.scale.setScalar(sc * (1 + lift * 0.22));
   m.shadow.rotation.z = -p.heading;
-  m.shadow.material.opacity = 0.22 * (1 - clamp(lift * 0.55, 0, 0.7)) * (p.fade ?? 1);
+  m.shadow.material.opacity = 0.27 * (1 - clamp(lift * 0.55, 0, 0.7)) * (p.fade ?? 1);
 }
 function surfAt(x, z) { return overBoardXZ(x, z) ? BOARD.surf : 0; }
 
@@ -2867,11 +2834,9 @@ function cutScale(p) { return clamp(Math.min(1, (INSET - 0.3) / Math.max(p.w, p.
 function cutUI() {
   const b = $('#cutBtn'); if (!b) return;
   b.hidden = !G.cutsTotal;
-  // The scissors are unlimited: show the infinity glyph, never the internal counter.
-  const label = $('#cutN');
-  if (label && label.textContent !== '∞') label.textContent = '∞';
-  b.setAttribute('aria-label', 'Unlimited cuts');
-  b.title = 'Unlimited cuts';
+  const count = G.cutsLeft;
+  gameText.bind($('#cutN'), count >= 999999 ? 'cutsUnlimited' : 'cutsLeft', { count });
+  gameText.bind(b, 'cutLabel', { count: count >= 999999 ? '∞' : count }, 'aria-label');
   const on = !!G.cut;
   b.disabled = !on && !(G.mode === 'play' && G.cutsLeft > 0 && !isFull() && !G.dropping);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
