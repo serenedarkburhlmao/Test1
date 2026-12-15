@@ -843,7 +843,7 @@ function disposeGroup(g) {
   g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.userData.ownMat) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map && m.userData && m.userData.ownMap) m.map.dispose(); m.dispose(); }); } });
   while (g.children.length) g.remove(g.children[0]);
 }
-const INSET = 4; // the play area is always this wide; more cells just means smaller cells
+let INSET = 4; // grows with the grid; cell size stays constant when the board expands
 function buildTray(n, group, withShadow = true) {
   disposeGroup(group);
   const rail = BOARD.rail, S = INSET + rail * 2, h = INSET / 2;
@@ -1982,9 +1982,47 @@ const N = () => G.N;
 const cellCount = () => G.N * G.N;
 const live = () => G.pieces.filter(p => !p.discarded && p.state !== 'gone');
 const filled = () => G.pieces.reduce((a, p) => a + (p.pos ? p.cells.length : 0), 0);
-const isFull = () => filled() === cellCount();
+const isFull = () => G.pieces.length > 0 && G.pieces.every(p => p.discarded || !!p.pos);
 function occupied(except) { const s = new Set(); for (const p of G.pieces) if (p !== except && p.pos) for (const [u, v] of p.cells) s.add((p.pos.x + u) + ',' + (p.pos.y + v)); return s; }
 function fits(p, x, y) { const occ = occupied(p), n = G.N; return p.cells.every(([u, v]) => x + u >= 0 && y + v >= 0 && x + u < n && y + v < n && !occ.has((x + u) + ',' + (y + v))); }
+function expandBoardToFit(p, x, y) {
+  const oldN = G.N, cs = BOARD.cs;
+  if (x >= 0 && y >= 0 && x + p.w <= oldN && y + p.h <= oldN) return {x,y};
+  let minX = Math.min(0, x), minY = Math.min(0, y);
+  let maxX = Math.max(oldN, x + p.w), maxY = Math.max(oldN, y + p.h);
+  for (const q of G.pieces) if (q !== p && q.pos) {
+    minX = Math.min(minX, q.pos.x); minY = Math.min(minY, q.pos.y);
+    maxX = Math.max(maxX, q.pos.x + q.w); maxY = Math.max(maxY, q.pos.y + q.h);
+  }
+  const pad = 1;
+  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const shiftX = -minX, shiftY = -minY;
+  const newN = Math.max(oldN, maxX - minX, maxY - minY);
+  if (newN > 64) { say('hint.adjust', true); return null; }
+  if (newN === oldN && shiftX === 0 && shiftY === 0) return {x,y};
+  for (const q of G.pieces) {
+    if (q.pos) { q.pos.x += shiftX; q.pos.y += shiftY; }
+  }
+  if (G.plan) for (const k of Object.keys(G.plan)) {
+    const t = G.plan[k];
+    if (t && t.pos) { t.pos.x += shiftX; t.pos.y += shiftY; }
+    if (t && t.keep) for (const side of Object.keys(t.keep)) if (t.keep[side]) {
+      t.keep[side].x += shiftX; t.keep[side].y += shiftY;
+    }
+  }
+  G.N = newN;
+  INSET = cs * newN;
+  buildBoard(newN);
+  for (const q of G.pieces) if (q.pos && q.m) {
+    const w = gridWorld(q, q.pos);
+    q.wp.set(w.x, 0, w.z); q.sc = BOARD.cs; q.m.root.position.set(w.x, 0, w.z); q.m.root.scale.setScalar(BOARD.cs);
+  }
+  computeLayout(false);
+  BIN.root.position.set(BIN.tgt.x, 0, BIN.tgt.z);
+  if (G.camGame) camMove(G.camGame, 0.55, smoother);
+  return {x:x+shiftX,y:y+shiftY};
+}
+
 const samePlace = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y;
 function localDrop(p, x, y, prev) {
   let best = null, bd = 0.9; const nx = Math.round(x), ny = Math.round(y);
@@ -2045,7 +2083,7 @@ function findHint(preferred) {
   return { kind: 'stuck' };
 }
 function gridWorld(p, pos, out = V3()) { const n = G.N, cs = BOARD.cs; return out.set((-n / 2 + pos.x + p.w / 2) * cs, BOARD.surf, (-n / 2 + pos.y + p.h / 2) * cs); }
-function overBoardXZ(x, z) { const h = INSET / 2 + 0.05; return Math.abs(x) <= h && Math.abs(z) <= h; }
+function overBoardXZ(x, z) { const h = INSET / 2 + Math.max(0.8, BOARD.cs * 4); return Math.abs(x) <= h && Math.abs(z) <= h; }
 
 /* ---------- 11. character animation ---------- */
 const _v = V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -2537,11 +2575,11 @@ function dragTo(cx, cy) {
   if (!aim) return;
   const gx = aim.x / cs + n / 2, gz = aim.z / cs + n / 2;
   const edge = Math.hypot(Math.max(0, -gx, gx - n), Math.max(0, -gz, gz - n));
-  const blend = isFull() ? 0 : smooth(1 - edge / 1.7);
+  const expandReach = Math.max(3.5, Math.max(p.w,p.h)+1); const blend = isFull() ? 0 : smooth(1 - edge / expandReach);
   const home = G.rackScale; const sc = lerp(home, cs, blend);
   const yG = (overBoardXZ(aim.x, aim.z) ? BOARD.surf : 0) + lift + TOP * sc;
   const aim2 = planeHit(cx, cy - off, yG) || aim;
-  h.overBoard = edge <= 0.75 && !isFull();
+  h.overBoard = edge <= expandReach && !isFull();
   const heldLift = h.overBoard ? 0.55 : 0.5;
   const gripX = (h.grip.x - p.w / 2) * sc, gripZ = (h.grip.z - p.h / 2) * sc;
   const low = aim2;
@@ -2561,8 +2599,9 @@ function dragTo(cx, cy) {
   p.m.root.position.set(wx, p.wp.y + heldLift, wz);
   p.m.root.scale.setScalar(sc);
   const x = (wx - p.w / 2 * sc) / cs + n / 2, y = (wz - p.h / 2 * sc) / cs + n / 2;
+  h.raw = h.overBoard ? { x: Math.round(x), y: Math.round(y) } : null;
   h.cand = h.overBoard ? localDrop(p, x, y, h.cand) : null;
-  const raw = h.overBoard ? { x: Math.round(x), y: Math.round(y) } : null;
+  const raw = h.raw;
   showGhost(p, h.cand || raw, !!h.cand);
 }
 function endDrag(cx, cy, cancelled) {
@@ -2579,7 +2618,12 @@ function endDrag(cx, cy, cancelled) {
     if (G.mode === 'dispose' && !p.pos) { startDrop(p); return; }
     say('hint.fillFirst', true); SND.nope && SND.nope(); setLockBlink(); returnHome(p, h); return;
   }
-  if (h.cand && G.mode === 'play') { putDown(p, h.cand, h); return; }
+  if (G.mode === 'play' && h.overBoard && h.raw) {
+    const pos = h.cand || h.raw;
+    const expanded = expandBoardToFit(p, pos.x, pos.y);
+    if (expanded && fits(p, expanded.x, expanded.y)) { putDown(p, expanded, h); return; }
+    say('hint.adjust', true); SND.nope && SND.nope(); returnHome(p, h); return;
+  }
   if (h.overBoard && G.mode === 'play') { say('hint.adjust', true); SND.nope && SND.nope(); returnHome(p, h); return; }
   if (h.from && G.mode === 'play') { removeFromBoard(p, false, h); return; }
   returnHome(p, h);
