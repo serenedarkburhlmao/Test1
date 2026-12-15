@@ -145,7 +145,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
 <style>
 #shapeDlg .shape-card{max-width:min(94vw,440px);max-height:88vh;overflow:auto}
 #shapeDlg .shape-help{font-size:14px;line-height:1.45;color:var(--muted,#786b5e);margin:8px 0 14px}
-#shapeDlg .shape-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;width:min(78vw,330px);margin:12px auto}
+#shapeDlg .shape-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;width:min(82vw,342px);margin:12px auto}
 #shapeDlg .shape-cell{aspect-ratio:1;border:1px solid #d8c8ad;border-radius:8px;background:#f6efe2;min-width:0;padding:0;touch-action:manipulation}
 #shapeDlg .shape-cell.on{background:#efa83e;border:2px solid #a96620;box-shadow:inset 0 0 0 2px #ffd98b}
 #shapeDlg .shape-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
@@ -194,7 +194,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
 <div class="dialog" id="shapeDlg" aria-hidden="true">
   <div class="card shape-card">
     <h2>Reshape piece</h2>
-    <p class="shape-help">Tap squares to change the shape. Keep the same number of squares and make sure they all touch. Example: turn an L into a straight I.</p>
+    <p class="shape-help">Tap an empty square to add it, or tap a filled square to remove it. Use any number of squares (1–81). All remaining squares must touch by an edge.</p>
     <div id="shapeGrid" class="shape-grid"></div>
     <div id="shapeCount" class="shape-count"></div>
     <div class="shape-actions">
@@ -4431,9 +4431,9 @@ function controls() {
   cutUI();
 }
 
-// Shape editor: reshape a piece by changing its occupied grid cells while
-// preserving its total area and requiring one connected shape.
-const SHAPE_GRID_SIZE = 7;
+// Shape editor: freely add/remove cells. A valid shape has at least one cell
+// and all cells must be connected by edges. The 9x9 editor provides up to 81 cells.
+const SHAPE_GRID_SIZE = 9;
 let shapeEditPiece = null, shapeEditCells = new Set(), shapeEditOriginalCount = 0;
 function shapeKey(x,y){ return x+','+y; }
 function shapeCellsConnected(cells){
@@ -4452,13 +4452,15 @@ function renderShapeEditor(){
     b.addEventListener('click',()=>{
       const k=shapeKey(x,y);
       if(shapeEditCells.has(k)) shapeEditCells.delete(k);
-      else if(shapeEditCells.size<shapeEditOriginalCount) shapeEditCells.add(k);
+      else shapeEditCells.add(k);
       renderShapeEditor();
     });
     grid.appendChild(b);
   }
-  $('#shapeCount').textContent=`Squares: ${shapeEditCells.size} / ${shapeEditOriginalCount}`;
-  $('#shapeApply').disabled=shapeEditCells.size!==shapeEditOriginalCount || !shapeCellsConnected([...shapeEditCells].map(k=>k.split(',').map(Number)));
+  const cells=[...shapeEditCells].map(k=>k.split(',').map(Number));
+  const connected=shapeCellsConnected(cells);
+  $('#shapeCount').textContent=`Squares: ${shapeEditCells.size} (was ${shapeEditOriginalCount}) · ${connected ? 'Connected' : (shapeEditCells.size ? 'Connect all squares by an edge' : 'Add at least one square')}`;
+  $('#shapeApply').disabled=!connected;
 }
 function openShapeEditor(){
   const p=G.selected;
@@ -4474,7 +4476,7 @@ function closeShapeEditor(){ $('#shapeDlg').classList.remove('open'); $('#shapeD
 function applyShapeEditor(){
   const p=shapeEditPiece; if(!p) return;
   const cells=[...shapeEditCells].map(k=>k.split(',').map(Number));
-  if(cells.length!==shapeEditOriginalCount || !shapeCellsConnected(cells)) return;
+  if(!cells.length || !shapeCellsConnected(cells)) return;
   const minX=Math.min(...cells.map(c=>c[0])), minY=Math.min(...cells.map(c=>c[1]));
   const next=cells.map(([x,y])=>[x-minX,y-minY]);
   const w=Math.max(...next.map(c=>c[0]))+1,h=Math.max(...next.map(c=>c[1]))+1;

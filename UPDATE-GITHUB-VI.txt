@@ -1,0 +1,12 @@
+CAP NHAT BLOCK PUZZLE LEN GITHUB
+
+1) Mo repository Test1 tren Chrome va dang nhap GitHub.
+2) Mo tab Code.
+3) Chon Add file > Upload files.
+4) Giai nen goi ZIP nay tren may. Vao thu muc block-puzzle-main va chon TAT CA file ben trong (index.html, messages.js, game-i18n.js, sw.js, cac anh va manifest).
+5) Keo cac file vao trang Upload files cua repository, dam bao index.html nam o thu muc goc repository (khong nam trong thu muc con).
+6) Chon Commit changes.
+7) Mo Settings > Pages de xem branch/folder dang publish. Neu dang dung main / (root), cac file phai nam o goc.
+8) Cho GitHub Pages deploy xong. Tren Chrome Android, mo website > thong tin trang > Site settings > Clear data (hoac xoa du lieu/cache cua site), sau do mo lai website.
+
+Luu y: Goi nay la bo source da sua de tai len GitHub. No KHONG tu ghi commit vao tai khoan GitHub cua ban.

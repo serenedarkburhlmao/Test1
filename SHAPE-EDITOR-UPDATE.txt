@@ -1,0 +1,13 @@
+SHAPE EDITOR UPDATE
+
+- Shape Editor now lets you add or remove any number of cells in its 9x9 workspace (1 to 81 cells).
+- Tap an empty cell to add it; tap a filled cell to remove it.
+- Apply is enabled for any non-empty shape whose cells are connected by edges.
+- The original fixed 7-cell requirement has been removed.
+- Service Worker cache version is v7 so browsers can fetch the updated files.
+
+GITHUB PAGES UPDATE
+1. Extract this ZIP.
+2. Upload every file inside this folder to the repository's published root (same level as index.html), replacing existing files.
+3. Commit the changes and wait for GitHub Pages to deploy.
+4. Clear site data/cache for the game in Chrome, then reopen the game.
