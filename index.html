@@ -140,23 +140,25 @@ html:lang(zh){font-family:system-ui,sans-serif}
   :is(html:lang(ja),html:lang(en)) .brand h1{display:none}
 }
 #titleDlg .card,#pauseDlg .card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
-.expand-setting{display:flex!important;align-items:center;justify-content:space-between;gap:14px;margin:12px 0 16px;padding:13px 14px;border:1.5px solid #e8d3b5;border-radius:14px;background:#fffaf1;color:#76513a;text-align:left;cursor:pointer;min-height:62px;position:relative;z-index:2}
-.expand-setting span{display:flex;flex-direction:column;gap:4px;min-width:0}
-.expand-setting strong{font-size:15px;font-weight:800}
-.expand-setting small{font-size:11px;line-height:1.35;color:#98765d}
-.expand-setting input{appearance:none;-webkit-appearance:none;width:48px;height:28px;flex:0 0 48px;border:0;border-radius:99px;background:#c9c0b4;position:relative;cursor:pointer;transition:background .18s ease;outline:2px solid #b9a58f;outline-offset:1px}
-.expand-setting input::before{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .18s ease}
-.expand-setting input:checked{background:#45a66c;outline-color:#338c58}
-.expand-setting input:checked::before{transform:translateX(20px)}
-.expand-setting input:focus-visible{outline:3px solid #d49a36;outline-offset:3px}
+.expand-toggle{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 13px!important;width:100%;border:1.5px solid #d8b98e!important;border-radius:14px!important;background:#fff2d9;color:#76513a;text-align:left;cursor:pointer;box-shadow:0 2px 0 #ead2b0;font:inherit}
+.expand-toggle>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.expand-toggle strong{font-size:14px;font-weight:800}
+.expand-toggle small{font-size:10px;line-height:1.35;color:#98765d;font-weight:600}
+.toggle-pill{width:44px;height:25px;flex:0 0 44px;border-radius:99px;background:#b8aaa0;position:relative;transition:background .18s}
+.toggle-pill i{position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .18s}
+.expand-toggle[aria-pressed="true"]{background:#f0fae9;border-color:#9ac47f!important}
+.expand-toggle[aria-pressed="true"] .toggle-pill{background:#62a94d}
+.expand-toggle[aria-pressed="true"] .toggle-pill i{transform:translateX(19px)}
+.expand-toggle:focus-visible{outline:3px solid #d99a45;outline-offset:2px}
 
 </style>
 
 <style>
-#shapeDlg .shape-card{max-width:min(94vw,560px);max-height:88vh;overflow:auto;overscroll-behavior:contain}
+#shapeDlg .shape-card{width:min(560px,94vw);max-width:94vw;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
 #shapeDlg .shape-help{font-size:14px;line-height:1.45;color:var(--muted,#786b5e);margin:8px 0 14px}
-#shapeDlg .shape-grid{display:grid;grid-auto-rows:30px;grid-auto-columns:30px;gap:4px;width:max-content;max-width:none;margin:12px auto;touch-action:pan-x pan-y}
-#shapeDlg .shape-cell{aspect-ratio:1;border:1px solid #d8c8ad;border-radius:8px;background:#f6efe2;min-width:0;padding:0;touch-action:manipulation}
+#shapeDlg .shape-grid-viewport{width:100%;max-width:100%;max-height:min(48dvh,430px);overflow:auto;overscroll-behavior:contain;border-radius:12px;touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch}
+#shapeDlg .shape-grid{display:grid;gap:4px;width:max-content;max-width:none;margin:8px auto;touch-action:pan-x pan-y}
+#shapeDlg .shape-cell{aspect-ratio:1;border:1px solid #d8c8ad;border-radius:7px;background:#f6efe2;min-width:0;min-height:0;padding:0;touch-action:manipulation}
 #shapeDlg .shape-cell.on{background:#efa83e;border:2px solid #a96620;box-shadow:inset 0 0 0 2px #ffd98b}
 #shapeDlg .shape-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
 #shapeDlg .shape-count{text-align:center;font-weight:700}
@@ -204,8 +206,8 @@ html:lang(zh){font-family:system-ui,sans-serif}
 <div class="dialog" id="shapeDlg" aria-hidden="true">
   <div class="card shape-card">
     <h2>Reshape piece</h2>
-    <p class="shape-help">Tap any empty square to add it, or tap a filled square to remove it. No fixed square limit. Squares may be separated or diagonal. At least one square is needed to make a piece.</p>
-    <div id="shapeGrid" class="shape-grid"></div>
+    <p class="shape-help">Tap any empty square to add it, or tap a filled square to remove it. No fixed square limit. Squares may be separated or diagonal. Swipe the grid to reach distant cells. At least one square is needed to make a piece.</p>
+    <div class="shape-grid-viewport" id="shapeGridViewport"><div id="shapeGrid" class="shape-grid"></div></div>
     <div id="shapeCount" class="shape-count"></div>
     <div class="shape-actions">
       <button class="primary" id="shapeApply">Apply shape</button>
@@ -215,10 +217,10 @@ html:lang(zh){font-family:system-ui,sans-serif}
 </div>
 <div class="dialog" id="pauseDlg"><div class="card">
   <p class="sub" id="pauseSub">레벨 1</p><h2 data-i18n="pause">일시정지</h2>
-  <label class="expand-setting" for="autoExpandToggle">
-    <span><strong>Auto-expand board</strong><small id="autoExpandState">ON · grows upward, away from the pieces</small></span>
-    <input id="autoExpandToggle" type="checkbox" role="switch" aria-label="Auto-expand board" checked>
-  </label>
+  <button id="autoExpandToggle" class="expand-toggle" type="button" aria-pressed="true">
+    <span><strong>Tự mở rộng bàn cờ</strong><small id="autoExpandState">ĐANG BẬT · Thả mảnh ngoài bàn để mở rộng</small></span>
+    <span class="toggle-pill" aria-hidden="true"><i></i></span>
+  </button>
   <button class="primary" id="resumeBtn" data-i18n="resume">계속하기</button>
   <button class="secondary" id="restartBtn" data-i18n="restart">이 판 다시 하기</button>
   <button class="secondary" id="replayBtn" hidden data-i18n="replay">지난 판 다시 하기</button>
@@ -876,7 +878,7 @@ function blobMesh(w, d, op = 0.35) {
 }
 
 /* ---------- 3. board tray ---------- */
-const BOARD = { group: new THREE.Group(), n: 4, S: 4.76, cs: 1, surf: 0.2, rail: 0.38, offsetX: 0, offsetZ: 0 };
+const BOARD = { group: new THREE.Group(), n: 4, S: 4.76, cs: 1, surf: 0.2, rail: 0.38, expandTop: 0 };
 scene.add(BOARD.group);
 const woodTex = canvasTex(512, 512, (c, w, h) => {
   const r = rngFrom(5); const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#e0a463'); g.addColorStop(1, '#c9853f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
@@ -913,7 +915,7 @@ let INSET = 4; // grows with the grid; cell size stays constant when the board e
 function buildTray(n, group, withShadow = true) {
   disposeGroup(group);
   const rail = BOARD.rail, S = INSET + rail * 2, h = INSET / 2;
-  if (withShadow) { const shadow = blobMesh(S + 1.6, S + 1.8, 0.42); shadow.name = 'tray-shadow'; shadow.position.set(0.12, 0.004, 0.25); group.add(shadow); }
+  if (withShadow) { const shadow = blobMesh(S + 0.28, S + 0.32, 0.28); shadow.name = 'tray-shadow'; shadow.position.set(0.06, 0.003, 0.06); group.add(shadow); }
   const base = new THREE.Mesh(new THREE.BoxGeometry(S - 0.06, BOARD.surf, S - 0.06), woodDark); base.position.y = BOARD.surf / 2; group.add(base);
   const insetMat = new THREE.MeshStandardMaterial({ map: insetTexture(n), roughness: 0.85 }); insetMat.userData.ownMap = true;
   const inset = new THREE.Mesh(new THREE.PlaneGeometry(INSET, INSET), insetMat); inset.userData.ownMat = true;
@@ -930,9 +932,10 @@ function buildTray(n, group, withShadow = true) {
   return group;
 }
 const RAIL_TOP = BOARD.surf + 0.205;
-function buildBoard(n) {
+function buildBoard(n, keepExpand = false) {
+  if (!keepExpand) BOARD.expandTop = 0;
   BOARD.n = n; BOARD.cs = INSET / n; BOARD.S = INSET + BOARD.rail * 2;
-  buildTray(n, BOARD.group, true); BOARD.group.position.set(BOARD.offsetX || 0, 0, BOARD.offsetZ || 0); BOARD.group.visible = true;
+  buildTray(n, BOARD.group, true); BOARD.group.position.set(0, 0, keepExpand ? -BOARD.expandTop : 0); BOARD.group.visible = true;
 }
 
 /* ---------- 4. the bin ---------- */
@@ -1833,7 +1836,7 @@ function computeLayout(snap = true) {
   while (s > 0.3 && (pack.H > maxH || pack.W > regionW)) { s -= 0.01; pack = packRack(order, s, regionW); }
   G.rackScale = s;
   let rx0, rz0;
-  if (portrait) { rx0 = -regionW / 2; rz0 = S / 2 + 0.85; }
+  if (portrait) { rx0 = -regionW / 2; rz0 = S / 2 - BOARD.expandTop + 0.85; }
   else { rx0 = S / 2 + 1.0; rz0 = -S / 2 + 0.15; }
   let z = rz0;
   for (const row of pack.rows) {
@@ -1855,7 +1858,7 @@ function computeLayout(snap = true) {
   BIN.scale = binScale; BIN.root.scale.setScalar(binScale); BIN.root.rotation.y = -Math.PI * 0.42;
   G.layout = { portrait, S, regionW, rx0, rz0, rackBottom, bx, bz, binR, binHw, aspect };
   const pts = [];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(V3(sx * S / 2 + (BOARD.offsetX || 0), 0.45, sz * S / 2 + (BOARD.offsetZ || 0)));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(V3(sx * S / 2, 0.45, sz * S / 2 + BOARD.group.position.z));
   for (const p of order) { const sp = p.spot; pts.push(V3(sp.x - p.w * s / 2 - 0.15, 0.5, sp.z - p.h * s / 2 - 0.1), V3(sp.x + p.w * s / 2 + 0.15, 0.5, sp.z + p.h * s / 2 + 0.15)); }
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; pts.push(V3(bx + Math.cos(a) * binR, binHw + 0.3 * binScale, bz + Math.sin(a) * binR)); }
   pts.push(V3(bx, binHw * 0.45, bz + binR));
@@ -2005,7 +2008,7 @@ function addStain(x, z, y, ci, r) {
   STAIN.list.push(st); stainMesh(st);
   while (STAIN.list.length > 72) { const o = STAIN.list.shift(); STAIN.group.remove(o.mesh); o.mesh.material.dispose(); }
 }
-function stainFrom(q) { const p = q.mesh.position; if (Math.max(Math.abs(p.x), Math.abs(p.z)) > BOARD.S / 2 + 0.03 || p.y < BOARD.surf - 0.05) return; addStain(p.x, p.z, p.y - 0.006, q.ci, q.r * 0.85); }
+function stainFrom(q) { const p = q.mesh.position; if (Math.max(Math.abs(p.x), Math.abs(p.z - BOARD.group.position.z)) > BOARD.S / 2 + 0.03 || p.y < BOARD.surf - 0.05) return; addStain(p.x, p.z, p.y - 0.006, q.ci, q.r * 0.85); }
 function refreshStains() { for (const st of STAIN.list) st.mesh.material.opacity = stainOpacity(st); }
 function saveStains() { try { localStorage.setItem('bp.stains', JSON.stringify({ v: 1, s: STAIN.list.map(st => [+st.x.toFixed(3), +st.z.toFixed(3), +st.y.toFixed(3), st.ci, +st.r.toFixed(3), +st.rot.toFixed(2), +st.sq.toFixed(2), st.v, st.ld]) })); } catch (e) { } }
 function loadStains() {
@@ -2077,34 +2080,32 @@ function autoExpandEnabled() {
   try { return localStorage.getItem('bp.autoExpand') !== 'off'; } catch (e) { return true; }
 }
 function syncAutoExpandToggle() {
-  const el = $('#autoExpandToggle');
+  const el = $('#autoExpandToggle'); if (!el) return;
   const on = autoExpandEnabled();
-  if (el) { el.checked = on; el.setAttribute('aria-checked', String(on)); }
+  el.setAttribute('aria-pressed', on ? 'true' : 'false');
   const state = $('#autoExpandState');
-  if (state) state.textContent = on ? 'ON · grows upward, away from the pieces' : 'OFF · board stays fixed';
+  if (state) state.textContent = on ? 'ĐANG BẬT · Thả mảnh ngoài bàn để mở rộng' : 'ĐANG TẮT · Bàn cờ giữ nguyên kích thước';
 }
 const autoExpandToggle = $('#autoExpandToggle');
 if (autoExpandToggle) {
   syncAutoExpandToggle();
-  autoExpandToggle.addEventListener('change', () => {
-    try { localStorage.setItem('bp.autoExpand', autoExpandToggle.checked ? 'on' : 'off'); } catch (e) { }
-    syncAutoExpandToggle();
-    SND.ui && SND.ui();
+  autoExpandToggle.addEventListener('click', () => {
+    const next = !autoExpandEnabled();
+    try { localStorage.setItem('bp.autoExpand', next ? 'on' : 'off'); } catch (e) { }
+    syncAutoExpandToggle(); SND.ui && SND.ui();
   });
 }
 function expandBoardToFit(p, x, y) {
   if (!autoExpandEnabled()) return null;
   const oldN = G.N, cs = BOARD.cs;
-  const topOverflow = Math.max(0, -y);
-  const sideOverflow = Math.max(0, -x, x + p.w - oldN);
-  const bottomOverflow = Math.max(0, y + p.h - oldN);
-  // The expansion edge is deliberately kept at the top of the screen;
-  // never grow into the piece-rack area below the board.
-  if (bottomOverflow > 0) return null;
-  const pad = Math.max(topOverflow ? Math.ceil(topOverflow) + 1 : 0,
-                       sideOverflow ? 2 * (Math.ceil(sideOverflow) + 1) : 0);
-  if (!pad) return { x, y };
-  const shiftX = Math.ceil(pad / 2), shiftY = pad, newN = oldN + pad;
+  // The rack occupies the lower side of the scene. Never grow the board down into it.
+  if (y + p.h > oldN) return null;
+  const overflow = Math.max(0, -x, -y, x + p.w - oldN);
+  if (!overflow) return {x,y};
+  const pad = Math.ceil(overflow) + 1;
+  // Keep the lower edge fixed: add all new rows toward the TOP of the screen.
+  // The board remains square by widening equally on the left and right.
+  const shiftX = pad, shiftY = pad * 2, newN = oldN + pad * 2;
   if (newN > 64) { say('hint.adjust', true); return null; }
   for (const q of G.pieces) if (q.pos) { q.pos.x += shiftX; q.pos.y += shiftY; }
   if (G.plan) for (const k of Object.keys(G.plan)) {
@@ -2114,13 +2115,10 @@ function expandBoardToFit(p, x, y) {
       t.keep[side].x += shiftX; t.keep[side].y += shiftY;
     }
   }
-  // Preserve the old board's world-space cells while adding new rows only
-  // toward negative Z (the upper side, away from the rack/bin).
-  BOARD.offsetX += (pad / 2 - shiftX) * cs;
-  BOARD.offsetZ -= (pad / 2) * cs;
   G.N = newN;
   INSET = cs * newN;
-  buildBoard(newN);
+  BOARD.expandTop += pad * cs;
+  buildBoard(newN, true);
   for (const q of G.pieces) if (q.pos && q.m) {
     const w = gridWorld(q, q.pos);
     q.wp.set(w.x, 0, w.z);
@@ -2131,7 +2129,7 @@ function expandBoardToFit(p, x, y) {
   computeLayout(false);
   BIN.root.position.set(BIN.tgt.x, 0, BIN.tgt.z);
   if (G.camGame) camMove(G.camGame, 0.55, smoother);
-  return { x: x + shiftX, y: y + shiftY };
+  return {x:x+shiftX,y:y+shiftY};
 }
 
 const samePlace = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y;
@@ -2193,8 +2191,8 @@ function findHint(preferred) {
   }
   return { kind: 'stuck' };
 }
-function gridWorld(p, pos, out = V3()) { const n = G.N, cs = BOARD.cs; return out.set((-n / 2 + pos.x + p.w / 2) * cs + (BOARD.offsetX || 0), BOARD.surf, (-n / 2 + pos.y + p.h / 2) * cs + (BOARD.offsetZ || 0)); }
-function overBoardXZ(x, z) { const h = INSET / 2 + Math.max(0.8, BOARD.cs * 4); return Math.abs(x - (BOARD.offsetX || 0)) <= h && Math.abs(z - (BOARD.offsetZ || 0)) <= h; }
+function gridWorld(p, pos, out = V3()) { const n = G.N, cs = BOARD.cs; return out.set((-n / 2 + pos.x + p.w / 2) * cs, BOARD.surf, (-n / 2 + pos.y + p.h / 2) * cs + BOARD.group.position.z); }
+function overBoardXZ(x, z) { const h = INSET / 2 + Math.max(0.8, BOARD.cs * 4); return Math.abs(x) <= h && Math.abs(z - BOARD.group.position.z) <= h; }
 
 /* ---------- 11. character animation ---------- */
 const _v = V3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -2310,7 +2308,6 @@ function clearPieces() {
 }
 function setupLevel(L) {
   clearPieces(); clearPuddles();
-  BOARD.offsetX = 0; BOARD.offsetZ = 0;
   G.level = L; G.spec = levelSpec(L); const puz = buildPuzzle(G.spec); G.N = puz.n;
   G.cutsTotal = G.cutsLeft = 999999;
   const r = rngFrom(G.spec.seed ^ 0x5bd1e995);
@@ -2647,7 +2644,7 @@ canvas.addEventListener('pointerdown', e => {
   if (!p) {
     if (G.selected && G.mode === 'play') {
       const hit = planeHit(e.clientX, e.clientY, BOARD.surf);
-      if (hit && overBoardXZ(hit.x, hit.z) && !isFull()) { const n = G.N, cs = BOARD.cs; tapPlace(G.selected, Math.floor((hit.x - (BOARD.offsetX || 0)) / cs + n / 2), Math.floor((hit.z - (BOARD.offsetZ || 0)) / cs + n / 2)); }
+      if (hit && overBoardXZ(hit.x, hit.z) && !isFull()) { const n = G.N, cs = BOARD.cs; tapPlace(G.selected, Math.floor(hit.x / cs + n / 2), Math.floor((hit.z - BOARD.group.position.z) / cs + n / 2)); }
       else if (G.selected.pos) removeFromBoard(G.selected, true);
       else deselect();
     }
@@ -2710,7 +2707,7 @@ function dragTo(cx, cy) {
   p.sc = sc; p.wp.set(wx, rise * (hoverY - heldLift), wz);
   p.m.root.position.set(wx, p.wp.y + heldLift, wz);
   p.m.root.scale.setScalar(sc);
-  const x = (wx - (BOARD.offsetX || 0) - p.w / 2 * sc) / cs + n / 2, y = (wz - (BOARD.offsetZ || 0) - p.h / 2 * sc) / cs + n / 2;
+  const x = (wx - p.w / 2 * sc) / cs + n / 2, y = (wz - p.h / 2 * sc) / cs + n / 2;
   h.raw = h.overBoard ? { x: Math.round(x), y: Math.round(y) } : null;
   h.cand = h.overBoard ? localDrop(p, x, y, h.cand) : null;
   const raw = h.raw;
@@ -2854,7 +2851,7 @@ function showGhost(p, at, ok) {
     p.m.ghost = { group, fill, line };
   }
   const g = p.m.ghost; g.group.visible = true; const w = gridWorld(p, at); g.group.position.set(w.x, BOARD.surf + 0.004, w.z); g.group.scale.setScalar(BOARD.cs);
-  g.fill.material.color.setHex(ok ? 0xfff6d8 : 0xff6a55); g.fill.material.opacity = ok ? 0.22 : 0.12; g.line.material.color.setHex(ok ? 0xffffff : 0xff3b2a); g.line.material.opacity = ok ? 0.72 : 0.48;
+  g.fill.material.color.setHex(ok ? 0xfff6d8 : 0xff6a55); g.fill.material.opacity = ok ? 0.62 : 0.4; g.line.material.color.setHex(ok ? 0xffffff : 0xff3b2a);
 }
 function hideGhost(p) { if (p.m && p.m.ghost) { disposeGhost(p); } }
 let guideObjs = null, selHalo = null;
@@ -4531,7 +4528,9 @@ let shapeEditPiece = null, shapeEditCells = new Set(), shapeEditOriginalCount = 
 function shapeKey(x,y){ return x+','+y; }
 function shapeCellCoords(){ return [...shapeEditCells].map(k=>k.split(',').map(Number)); }
 function renderShapeEditor(){
-  const grid=$('#shapeGrid'); grid.innerHTML='';
+  const grid=$('#shapeGrid'), viewport=$('#shapeGridViewport');
+  const savedLeft=viewport?.scrollLeft||0, savedTop=viewport?.scrollTop||0;
+  grid.innerHTML='';
   const cells=shapeCellCoords();
   let minX=-4,maxX=4,minY=-4,maxY=4;
   if(cells.length){
@@ -4541,7 +4540,11 @@ function renderShapeEditor(){
     maxY=Math.max(maxY,...cells.map(c=>c[1]+SHAPE_EDITOR_MARGIN));
   }
   const cols=maxX-minX+1;
-  grid.style.gridTemplateColumns=`repeat(${cols},30px)`;
+  const available=Math.max(180,(viewport?.clientWidth||grid.parentElement.clientWidth||280)-8);
+  const cell=Math.max(12,Math.min(30,Math.floor((available-4*(cols-1))/cols)));
+  grid.style.gridTemplateColumns=`repeat(${cols},${cell}px)`;
+  grid.style.gridAutoRows=`${cell}px`;
+  grid.style.width=`${cols*cell+Math.max(0,cols-1)*4}px`;
   for(let y=minY;y<=maxY;y++) for(let x=minX;x<=maxX;x++){
     const b=document.createElement('button'); b.type='button'; b.className='shape-cell'+(shapeEditCells.has(shapeKey(x,y))?' on':'');
     b.setAttribute('aria-label',`row ${y}, column ${x}`);
@@ -4554,6 +4557,7 @@ function renderShapeEditor(){
   }
   $('#shapeCount').textContent=`Squares: ${shapeEditCells.size} (was ${shapeEditOriginalCount}) · No maximum · Detached cells allowed`;
   $('#shapeApply').disabled=shapeEditCells.size===0;
+  if(viewport){viewport.scrollLeft=savedLeft;viewport.scrollTop=savedTop;}
 }
 function openShapeEditor(){
   const p=G.selected;
@@ -4561,7 +4565,7 @@ function openShapeEditor(){
   shapeEditPiece=p; shapeEditOriginalCount=p.cells.length; shapeEditCells=new Set();
   const minX=Math.min(...p.cells.map(c=>c[0])), minY=Math.min(...p.cells.map(c=>c[1]));
   for(const [x,y] of p.cells) shapeEditCells.add(shapeKey(x-minX,y-minY));
-  renderShapeEditor(); $('#shapeDlg').classList.add('open'); $('#shapeDlg').setAttribute('aria-hidden','false');
+  $('#shapeDlg').classList.add('open'); $('#shapeDlg').setAttribute('aria-hidden','false'); renderShapeEditor();
 }
 function closeShapeEditor(){ $('#shapeDlg').classList.remove('open'); $('#shapeDlg').setAttribute('aria-hidden','true'); shapeEditPiece=null; }
 function applyShapeEditor(){
@@ -4836,7 +4840,7 @@ window.__bp = { meatTex: ci => meatTextures(ci), meatCount: () => meatCache.size
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=10', { updateViaCache: 'none' }).catch(err => console.warn('Offline cache registration failed:', err));
+    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Offline cache registration failed:', err));
   });
 }
 </script>

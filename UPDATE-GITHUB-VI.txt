@@ -1,22 +1,17 @@
-CAP NHAT BLOCK PUZZLE LEN GITHUB
+CAP NHAT BLOCK PUZZLE V11 LEN GITHUB
 
 1) Mo repository Test1 tren Chrome va dang nhap GitHub.
-2) Mo tab Code.
-3) Chon Add file > Upload files.
-4) Giai nen ZIP nay. Chon TAT CA file ben trong (index.html, messages.js, game-i18n.js, sw.js, cac anh va manifest).
-5) Tai cac file len thu muc goc repository, thay file cu neu duoc hoi. Dam bao index.html nam o thu muc goc.
-6) Chon Commit changes.
-7) Cho GitHub Pages deploy xong.
-8) Tren Chrome Android, mo website > Site settings > Clear data, sau do mo lai website de bo cache cu.
+2) Mo tab Code > Add file > Upload files.
+3) Giai nen ZIP nay. Tai TAT CA file ben trong len thu muc goc repository, thay file cu.
+4) Dam bao index.html va sw.js nam truc tiep o thu muc goc (khong nam trong thu muc con).
+5) Commit changes va cho GitHub Pages deploy xong.
+6) Tren Chrome Android, vao Site settings > Storage > Clear data cho serenedarkburhlmao.github.io, sau do mo lai website.
 
-THAY DOI GAMEPLAY
-- Moi level duoc chia tu truoc thanh cac manh ngau nhien phu kin chinh xac toan bo ban co.
-- Khong co manh thua/decoy; tong dien tich cac manh bang dien tich ban co.
-- Vi tri giai duoc luu truoc khi xao tron, nen moi level co it nhat mot loi giai nguyen manh, khong can cat hay Shape Editor.
-- Tat ca level dung bo sinh manh moi, ke ca nhung level truoc day dung puzzle co san.
-- Shape Editor va cat van duoc giu lai nhu cong cu tuy chon.
-- Tinh nang tu mo rong ban co khi tha manh ra ngoai duoc giu lai va co cong tac bat/tat trong menu Tam dung.
-- Mac dinh tu mo rong dang bat de giu hanh vi cu. Tat di neu muon ban co co dinh.
-- Service worker cache: block-puzzle-shape-v9.
-
-Luu y: Goi nay la bo source de tai len GitHub; no khong tu commit vao tai khoan GitHub.
+THAY DOI V11
+- Cong tac auto-expand hien ro tren Pause, ngay tren Resume, co trang thai ON/OFF va luu lai.
+- Ban co chi mo rong ve phia tren; canh duoi duoc giu co dinh, khu vuc xep manh khong bi day xuong.
+- Shape Editor tu co gian kich thuoc o theo man hinh; khi hinh qua rong thi co the cuon ca ngang lan doc.
+- Vi tri cuon Shape duoc giu sau moi lan them/xoa o.
+- Giu nguyen Shape Editor khong gioi han so o, chap nhan cac cum tach roi/cheo goc.
+- Giu bo sinh manh co loi giai nguyen manh, khong bat buoc cat hay Shape.
+- Service worker cache: block-puzzle-shape-v11.
