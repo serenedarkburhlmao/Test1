@@ -2005,10 +2005,12 @@ function updateDrips(p, dt) {
 
 /* ---------- 10. pieces: rules ---------- */
 const N = () => G.N;
-const cellCount = () => G.N * G.N;
+// Progress is based on the total cells occupied by the character pieces,
+// not the empty capacity of the board. The board may have spare cells.
+const cellCount = () => G.pieces.reduce((a, p) => a + (p.discarded ? 0 : p.cells.length), 0);
 const live = () => G.pieces.filter(p => !p.discarded && p.state !== 'gone');
 const filled = () => G.pieces.reduce((a, p) => a + (p.pos ? p.cells.length : 0), 0);
-const isFull = () => G.pieces.length > 0 && G.pieces.every(p => p.discarded || !!p.pos);
+const isFull = () => cellCount() > 0 && filled() >= cellCount();
 function occupied(except) { const s = new Set(); for (const p of G.pieces) if (p !== except && p.pos) for (const [u, v] of p.cells) s.add((p.pos.x + u) + ',' + (p.pos.y + v)); return s; }
 function fits(p, x, y) { const occ = occupied(p), n = G.N; return p.cells.every(([u, v]) => x + u >= 0 && y + v >= 0 && x + u < n && y + v < n && !occ.has((x + u) + ',' + (y + v))); }
 function expandBoardToFit(p, x, y) {
@@ -3720,7 +3722,7 @@ function updateBeat(dt) {
     }
   }
   if (G.modeT > 1.45) {
-    if (G.pieces.every(p => p.discarded || !!p.pos)) {
+    if (cellCount() > 0 && filled() >= cellCount()) {
       const picture = finishedLayer();
       const checkpoint = {
         clock: G.clock,
