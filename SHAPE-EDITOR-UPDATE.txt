@@ -1,13 +1,10 @@
 SHAPE EDITOR UPDATE
 
-- Shape Editor now lets you add or remove any number of cells in its 9x9 workspace (1 to 81 cells).
-- Tap an empty cell to add it; tap a filled cell to remove it.
-- Apply is enabled for any non-empty shape whose cells are connected by edges.
-- The original fixed 7-cell requirement has been removed.
-- Service Worker cache version is v7 so browsers can fetch the updated files.
+- No fixed cell-count cap: the editor grid expands as you add cells.
+- Add/remove cells anywhere in the editor, including far from the existing cluster.
+- Detached and diagonal-only cells are accepted; edge connectivity is NOT required.
+- Disconnected islands are rendered as separate solid shapes, not misinterpreted as holes.
+- Apply requires at least one cell because an empty piece cannot be represented in the game.
+- Service worker cache bumped to block-puzzle-shape-v8.
 
-GITHUB PAGES UPDATE
-1. Extract this ZIP.
-2. Upload every file inside this folder to the repository's published root (same level as index.html), replacing existing files.
-3. Commit the changes and wait for GitHub Pages to deploy.
-4. Clear site data/cache for the game in Chrome, then reopen the game.
+Install: replace the repository root files with the contents of this package, then commit/deploy.

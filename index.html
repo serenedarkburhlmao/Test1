@@ -143,9 +143,9 @@ html:lang(zh){font-family:system-ui,sans-serif}
 </style>
 
 <style>
-#shapeDlg .shape-card{max-width:min(94vw,440px);max-height:88vh;overflow:auto}
+#shapeDlg .shape-card{max-width:min(94vw,560px);max-height:88vh;overflow:auto;overscroll-behavior:contain}
 #shapeDlg .shape-help{font-size:14px;line-height:1.45;color:var(--muted,#786b5e);margin:8px 0 14px}
-#shapeDlg .shape-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;width:min(82vw,342px);margin:12px auto}
+#shapeDlg .shape-grid{display:grid;grid-auto-rows:30px;grid-auto-columns:30px;gap:4px;width:max-content;max-width:none;margin:12px auto;touch-action:pan-x pan-y}
 #shapeDlg .shape-cell{aspect-ratio:1;border:1px solid #d8c8ad;border-radius:8px;background:#f6efe2;min-width:0;padding:0;touch-action:manipulation}
 #shapeDlg .shape-cell.on{background:#efa83e;border:2px solid #a96620;box-shadow:inset 0 0 0 2px #ffd98b}
 #shapeDlg .shape-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
@@ -194,7 +194,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
 <div class="dialog" id="shapeDlg" aria-hidden="true">
   <div class="card shape-card">
     <h2>Reshape piece</h2>
-    <p class="shape-help">Tap an empty square to add it, or tap a filled square to remove it. Use any number of squares (1–81). All remaining squares must touch by an edge.</p>
+    <p class="shape-help">Tap any empty square to add it, or tap a filled square to remove it. No fixed square limit. Squares may be separated or diagonal. At least one square is needed to make a piece.</p>
     <div id="shapeGrid" class="shape-grid"></div>
     <div id="shapeCount" class="shape-count"></div>
     <div class="shape-actions">
@@ -961,8 +961,22 @@ function setLed(state) { // 'off' | 'ready' | 'locked'
 const PALETTE = ['#ff5a48', '#ff9a2e', '#ffcd30', '#a2d83a', '#3fc868', '#1dbfae', '#36b2f2', '#4a78ff', '#7c66f2', '#bb68f0', '#ff5cad', '#d9365f'];
 const SLAB = { depth: 0.22, bevel: 0.05, y: 0.07 };
 const TOP = SLAB.y + SLAB.depth + SLAB.bevel; // 0.34
-function cellsShape(cells, w, h) {
-  const loops = outlineLoops(cells), inset = 0.06;
+function cellComponents(cells) {
+  const byKey = new Map(cells.map(c => [c.join(','), c]));
+  const unseen = new Set(byKey.keys()), out = [];
+  while (unseen.size) {
+    const first = unseen.values().next().value, stack = [byKey.get(first)], part = [];
+    unseen.delete(first);
+    while (stack.length) {
+      const c = stack.pop(); part.push(c);
+      for (const [dx,dy] of DIRS4) { const k=(c[0]+dx)+','+(c[1]+dy); if (unseen.has(k)) { unseen.delete(k); stack.push(byKey.get(k)); } }
+    }
+    out.push(part);
+  }
+  return out;
+}
+function cellsShapes(cells, w, h) {
+  const inset = 0.06;
   function trace(points) {
     const pts = points.map(([x, y], i) => { const a = points[(i + points.length - 1) % points.length], d = points[(i + 1) % points.length]; return new THREE.Vector2(x - w / 2 + (-Math.sign(y - a[1]) - Math.sign(d[1] - y)) * inset, -(y - h / 2 + (Math.sign(x - a[0]) + Math.sign(d[0] - x)) * inset)); });
     const shape = new THREE.Shape(), r = 0.11;
@@ -973,13 +987,19 @@ function cellsShape(cells, w, h) {
     }
     shape.closePath(); return shape;
   }
-  const paths = loops.map(trace).sort((a, b) => Math.abs(THREE.ShapeUtils.area(b.getPoints())) - Math.abs(THREE.ShapeUtils.area(a.getPoints())));
-  const shape = paths.shift(); shape.holes.push(...paths);
-  return shape;
+  // Build each edge-connected island as its own THREE.Shape. This preserves
+  // detached and diagonal cells as separate solid islands instead of treating
+  // every later outline as a hole in the first island.
+  return cellComponents(cells).flatMap(component => {
+    const loops = outlineLoops(component);
+    const paths = loops.map(trace).sort((a, b) => Math.abs(THREE.ShapeUtils.area(b.getPoints())) - Math.abs(THREE.ShapeUtils.area(a.getPoints())));
+    const outer = paths.shift(); if (outer) outer.holes.push(...paths);
+    return outer ? [outer] : [];
+  });
 }
 function slabGeometry(p) {
-  const shape = cellsShape(p.cells, p.w, p.h); p.shape = shape;
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: SLAB.depth, bevelEnabled: true, bevelSegments: 3, bevelSize: SLAB.bevel, bevelThickness: SLAB.bevel, curveSegments: 4 });
+  const shapes = cellsShapes(p.cells, p.w, p.h); p.shape = shapes;
+  const geo = new THREE.ExtrudeGeometry(shapes, { depth: SLAB.depth, bevelEnabled: true, bevelSegments: 3, bevelSize: SLAB.bevel, bevelThickness: SLAB.bevel, curveSegments: 4 });
   geo.rotateX(-Math.PI / 2); geo.translate(0, SLAB.y, 0);
   return geo.index ? geo.toNonIndexed() : geo;
 }
@@ -1612,7 +1632,7 @@ function buildModel(p, src) {
   const col = new THREE.Color(PALETTE[p.color]);
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   let geo, topTex;
-  if (src) { geo = src.geo; topTex = src.topTex; topTex._refs = (topTex._refs || 0) + 1; p.shape = cellsShape(p.cells, p.w, p.h); }
+  if (src) { geo = src.geo; topTex = src.topTex; topTex._refs = (topTex._refs || 0) + 1; p.shape = cellsShapes(p.cells, p.w, p.h); }
   else { geo = slabGeometry(p); topTex = pieceTopTexture(p, col); topTex.repeat.set(1 / p.w, 1 / p.h); topTex.offset.set(0.5, 0.5); topTex._refs = 1; }
   const capMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.48 });
   const sideMat = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.8), map: GRAIN, roughness: 0.58 });
@@ -2749,14 +2769,21 @@ function undo() {
 }
 
 /* ghost + guide */
-function makeOutline(p, y) { return p.shape.getPoints(6).map(v => V3(v.x, y, -v.y)); }
+function makeOutline(p, y) {
+  const out=[];
+  for (const loop of outlineLoops(p.cells)) for(let i=0;i<loop.length;i++) {
+    const a=loop[i], b=loop[(i+1)%loop.length];
+    out.push(V3(a[0]-p.w/2,y,-(a[1]-p.h/2)),V3(b[0]-p.w/2,y,-(b[1]-p.h/2)));
+  }
+  return out;
+}
 function showGhost(p, at, ok) {
   if (!at) { if (p.m.ghost) p.m.ghost.group.visible = false; return; }
   if (!p.m.ghost) {
     const sg = new THREE.ShapeGeometry(p.shape, 4); sg.rotateX(-Math.PI / 2);
     const fill = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
     const lg = new THREE.BufferGeometry().setFromPoints(makeOutline(p, 0.004));
-    const line = new THREE.LineLoop(lg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
+    const line = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }));
     const group = new THREE.Group(); group.add(fill, line); fill.renderOrder = 1; scene.add(group);
     p.m.ghost = { group, fill, line };
   }
@@ -2782,7 +2809,7 @@ function showGuide() {
   let target = null, tline = null, seam = null;
   if (gd.kind === 'place' && gd.pos) {
     target = haloMesh(p, 0xffb020, 0.5); const w = gridWorld(p, gd.pos); target.position.set(w.x, BOARD.surf + 0.006, w.z); target.scale.setScalar(BOARD.cs);
-    const lg = new THREE.BufferGeometry().setFromPoints(makeOutline(p, 0)); tline = new THREE.LineLoop(lg, new THREE.LineDashedMaterial({ color: 0xff7a00, dashSize: 0.18, gapSize: 0.1, transparent: true }));
+    const lg = new THREE.BufferGeometry().setFromPoints(makeOutline(p, 0)); tline = new THREE.LineSegments(lg, new THREE.LineDashedMaterial({ color: 0xff7a00, dashSize: 0.18, gapSize: 0.1, transparent: true })); tline.computeLineDistances();
     tline.computeLineDistances(); tline.position.set(w.x, BOARD.surf + 0.012, w.z); tline.scale.setScalar(BOARD.cs); scene.add(tline);
   }
   if (gd.kind === 'cut') { seam = seamRibbon(p, gd.seam, true); $('#cutBtn').classList.add('nudge'); }
@@ -4431,52 +4458,50 @@ function controls() {
   cutUI();
 }
 
-// Shape editor: freely add/remove cells. A valid shape has at least one cell
-// and all cells must be connected by edges. The 9x9 editor provides up to 81 cells.
-const SHAPE_GRID_SIZE = 9;
+// Shape editor: unbounded cell canvas. Cells can be added/removed anywhere;
+// disconnected and diagonal islands are valid shapes.
+const SHAPE_EDITOR_MARGIN = 3;
 let shapeEditPiece = null, shapeEditCells = new Set(), shapeEditOriginalCount = 0;
 function shapeKey(x,y){ return x+','+y; }
-function shapeCellsConnected(cells){
-  if(!cells.length) return false;
-  const set=new Set(cells.map(([x,y])=>shapeKey(x,y))), seen=new Set(), stack=[cells[0]];
-  while(stack.length){ const [x,y]=stack.pop(), k=shapeKey(x,y); if(seen.has(k)) continue; seen.add(k);
-    for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){const nk=shapeKey(nx,ny);if(set.has(nk)&&!seen.has(nk))stack.push([nx,ny]);}
-  }
-  return seen.size===cells.length;
-}
+function shapeCellCoords(){ return [...shapeEditCells].map(k=>k.split(',').map(Number)); }
 function renderShapeEditor(){
   const grid=$('#shapeGrid'); grid.innerHTML='';
-  for(let y=0;y<SHAPE_GRID_SIZE;y++) for(let x=0;x<SHAPE_GRID_SIZE;x++){
+  const cells=shapeCellCoords();
+  let minX=-4,maxX=4,minY=-4,maxY=4;
+  if(cells.length){
+    minX=Math.min(minX,...cells.map(c=>c[0]-SHAPE_EDITOR_MARGIN));
+    maxX=Math.max(maxX,...cells.map(c=>c[0]+SHAPE_EDITOR_MARGIN));
+    minY=Math.min(minY,...cells.map(c=>c[1]-SHAPE_EDITOR_MARGIN));
+    maxY=Math.max(maxY,...cells.map(c=>c[1]+SHAPE_EDITOR_MARGIN));
+  }
+  const cols=maxX-minX+1;
+  grid.style.gridTemplateColumns=`repeat(${cols},30px)`;
+  for(let y=minY;y<=maxY;y++) for(let x=minX;x<=maxX;x++){
     const b=document.createElement('button'); b.type='button'; b.className='shape-cell'+(shapeEditCells.has(shapeKey(x,y))?' on':'');
-    b.setAttribute('aria-label',`row ${y+1}, column ${x+1}`);
+    b.setAttribute('aria-label',`row ${y}, column ${x}`);
     b.addEventListener('click',()=>{
       const k=shapeKey(x,y);
-      if(shapeEditCells.has(k)) shapeEditCells.delete(k);
-      else shapeEditCells.add(k);
+      if(shapeEditCells.has(k)) shapeEditCells.delete(k); else shapeEditCells.add(k);
       renderShapeEditor();
     });
     grid.appendChild(b);
   }
-  const cells=[...shapeEditCells].map(k=>k.split(',').map(Number));
-  const connected=shapeCellsConnected(cells);
-  $('#shapeCount').textContent=`Squares: ${shapeEditCells.size} (was ${shapeEditOriginalCount}) · ${connected ? 'Connected' : (shapeEditCells.size ? 'Connect all squares by an edge' : 'Add at least one square')}`;
-  $('#shapeApply').disabled=!connected;
+  $('#shapeCount').textContent=`Squares: ${shapeEditCells.size} (was ${shapeEditOriginalCount}) · No maximum · Detached cells allowed`;
+  $('#shapeApply').disabled=shapeEditCells.size===0;
 }
 function openShapeEditor(){
   const p=G.selected;
   if(!p || G.mode!=='play' || G.hold || G.cut) return;
   shapeEditPiece=p; shapeEditOriginalCount=p.cells.length; shapeEditCells=new Set();
   const minX=Math.min(...p.cells.map(c=>c[0])), minY=Math.min(...p.cells.map(c=>c[1]));
-  const maxX=Math.max(...p.cells.map(c=>c[0])), maxY=Math.max(...p.cells.map(c=>c[1]));
-  const w=maxX-minX+1,h=maxY-minY+1, offX=Math.floor((SHAPE_GRID_SIZE-w)/2),offY=Math.floor((SHAPE_GRID_SIZE-h)/2);
-  for(const [x,y] of p.cells) shapeEditCells.add(shapeKey(x-minX+offX,y-minY+offY));
+  for(const [x,y] of p.cells) shapeEditCells.add(shapeKey(x-minX,y-minY));
   renderShapeEditor(); $('#shapeDlg').classList.add('open'); $('#shapeDlg').setAttribute('aria-hidden','false');
 }
 function closeShapeEditor(){ $('#shapeDlg').classList.remove('open'); $('#shapeDlg').setAttribute('aria-hidden','true'); shapeEditPiece=null; }
 function applyShapeEditor(){
   const p=shapeEditPiece; if(!p) return;
-  const cells=[...shapeEditCells].map(k=>k.split(',').map(Number));
-  if(!cells.length || !shapeCellsConnected(cells)) return;
+  const cells=shapeCellCoords();
+  if(!cells.length) return;
   const minX=Math.min(...cells.map(c=>c[0])), minY=Math.min(...cells.map(c=>c[1]));
   const next=cells.map(([x,y])=>[x-minX,y-minY]);
   const w=Math.max(...next.map(c=>c[0]))+1,h=Math.max(...next.map(c=>c[1]))+1;
