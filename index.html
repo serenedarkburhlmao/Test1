@@ -137,6 +137,18 @@ html:lang(zh){font-family:system-ui,sans-serif}
 }
 #titleDlg .card,#pauseDlg .card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
 </style>
+
+<style>
+#shapeDlg .shape-card{max-width:min(94vw,440px);max-height:88vh;overflow:auto}
+#shapeDlg .shape-help{font-size:14px;line-height:1.45;color:var(--muted,#786b5e);margin:8px 0 14px}
+#shapeDlg .shape-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;width:min(78vw,330px);margin:12px auto}
+#shapeDlg .shape-cell{aspect-ratio:1;border:1px solid #d8c8ad;border-radius:8px;background:#f6efe2;min-width:0;padding:0;touch-action:manipulation}
+#shapeDlg .shape-cell.on{background:#efa83e;border:2px solid #a96620;box-shadow:inset 0 0 0 2px #ffd98b}
+#shapeDlg .shape-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#shapeDlg .shape-count{text-align:center;font-weight:700}
+#shapeBtn{white-space:nowrap}
+</style>
+
 </head>
 <body>
 <main>
@@ -169,10 +181,24 @@ html:lang(zh){font-family:system-ui,sans-serif}
   <div class="tools">
     <button id="cutBtn" aria-pressed="false" data-i18n-aria-label="cut" aria-label="가위로 자르기" data-i18n-title="cut" title="가위로 자르기" hidden><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M8.3 7.9 20 18.2M8.3 16.1 20 5.8"/></svg><b id="cutN"></b></button>
     <button id="helpBtn" aria-pressed="false" data-i18n="hint">힌트</button>
+    <button id="shapeBtn" type="button">Shape</button>
     <span id="count"></span>
   </div>
 </footer>
 </main>
+
+<div class="dialog" id="shapeDlg" aria-hidden="true">
+  <div class="card shape-card">
+    <h2>Reshape piece</h2>
+    <p class="shape-help">Tap squares to change the shape. Keep the same number of squares and make sure they all touch. Example: turn an L into a straight I.</p>
+    <div id="shapeGrid" class="shape-grid"></div>
+    <div id="shapeCount" class="shape-count"></div>
+    <div class="shape-actions">
+      <button class="primary" id="shapeApply">Apply shape</button>
+      <button class="secondary" id="shapeCancel">Cancel</button>
+    </div>
+  </div>
+</div>
 <div class="dialog" id="pauseDlg"><div class="card">
   <p class="sub" id="pauseSub">레벨 1</p><h2 data-i18n="pause">일시정지</h2>
   <button class="primary" id="resumeBtn" data-i18n="resume">계속하기</button>
@@ -1987,27 +2013,18 @@ function occupied(except) { const s = new Set(); for (const p of G.pieces) if (p
 function fits(p, x, y) { const occ = occupied(p), n = G.N; return p.cells.every(([u, v]) => x + u >= 0 && y + v >= 0 && x + u < n && y + v < n && !occ.has((x + u) + ',' + (y + v))); }
 function expandBoardToFit(p, x, y) {
   const oldN = G.N, cs = BOARD.cs;
-  if (x >= 0 && y >= 0 && x + p.w <= oldN && y + p.h <= oldN) return {x,y};
-  let minX = Math.min(0, x), minY = Math.min(0, y);
-  let maxX = Math.max(oldN, x + p.w), maxY = Math.max(oldN, y + p.h);
-  for (const q of G.pieces) if (q !== p && q.pos) {
-    minX = Math.min(minX, q.pos.x); minY = Math.min(minY, q.pos.y);
-    maxX = Math.max(maxX, q.pos.x + q.w); maxY = Math.max(maxY, q.pos.y + q.h);
-  }
-  const pad = 1;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
-  const shiftX = -minX, shiftY = -minY;
-  const newN = Math.max(oldN, maxX - minX, maxY - minY);
+  const overflow = Math.max(0, -x, -y, x + p.w - oldN, y + p.h - oldN);
+  if (!overflow) return {x,y};
+  // Grow equally on all four sides so the board stays centered in the scene.
+  const pad = Math.ceil(overflow) + 1;
+  const shift = pad, newN = oldN + pad * 2;
   if (newN > 64) { say('hint.adjust', true); return null; }
-  if (newN === oldN && shiftX === 0 && shiftY === 0) return {x,y};
-  for (const q of G.pieces) {
-    if (q.pos) { q.pos.x += shiftX; q.pos.y += shiftY; }
-  }
+  for (const q of G.pieces) if (q.pos) { q.pos.x += shift; q.pos.y += shift; }
   if (G.plan) for (const k of Object.keys(G.plan)) {
     const t = G.plan[k];
-    if (t && t.pos) { t.pos.x += shiftX; t.pos.y += shiftY; }
+    if (t && t.pos) { t.pos.x += shift; t.pos.y += shift; }
     if (t && t.keep) for (const side of Object.keys(t.keep)) if (t.keep[side]) {
-      t.keep[side].x += shiftX; t.keep[side].y += shiftY;
+      t.keep[side].x += shift; t.keep[side].y += shift;
     }
   }
   G.N = newN;
@@ -2015,12 +2032,15 @@ function expandBoardToFit(p, x, y) {
   buildBoard(newN);
   for (const q of G.pieces) if (q.pos && q.m) {
     const w = gridWorld(q, q.pos);
-    q.wp.set(w.x, 0, w.z); q.sc = BOARD.cs; q.m.root.position.set(w.x, 0, w.z); q.m.root.scale.setScalar(BOARD.cs);
+    q.wp.set(w.x, 0, w.z);
+    q.sc = BOARD.cs;
+    q.m.root.position.set(w.x, 0, w.z);
+    q.m.root.scale.setScalar(BOARD.cs);
   }
   computeLayout(false);
   BIN.root.position.set(BIN.tgt.x, 0, BIN.tgt.z);
   if (G.camGame) camMove(G.camGame, 0.55, smoother);
-  return {x:x+shiftX,y:y+shiftY};
+  return {x:x+shift,y:y+shift};
 }
 
 const samePlace = (a, b) => !!a && !!b && a.x === b.x && a.y === b.y;
@@ -2634,9 +2654,9 @@ function tapPiece(p, h) {
   if (G.selected) deselect();
   G.selected = p; SND.lift && SND.lift(p); if (!p.isPart) setMood(p, 'eager');
   if (p.state === 'board') p.selBoard = true;
-  say(p.pos ? 'hint.move' : 'hint.place');
+  controls(); say(p.pos ? 'hint.move' : 'hint.place');
 }
-function deselect() { if (!G.selected) return; const p = G.selected; G.selected = null; if (p.state === 'rack') setMood(p, baseRackMood(p)); say(); }
+function deselect() { if (!G.selected) return; const p = G.selected; G.selected = null; if (p.state === 'rack') setMood(p, baseRackMood(p)); controls(); say(); }
 function tapPlace(p, cx, cy) {
   const anchor = [p.face.cellX, p.face.cellZ];
   const pos = { x: cx - anchor[0], y: cy - anchor[1] };
@@ -3699,7 +3719,27 @@ function updateBeat(dt) {
       if (G.modeT > 1.3 && curMood(p) === 'shock') setMood(p, p.isPart ? 'hurt' : 'sad');
     }
   }
-  if (G.modeT > 1.45) { G.mode = 'dispose'; G.modeT = 0; for (const p of G.pieces) if (!p.pos && p.state === 'rack') setMood(p, p.isPart ? 'hurt' : 'sad'); say(); SND.armed && SND.armed(); controls(); cutUI(); }
+  if (G.modeT > 1.45) {
+    if (G.pieces.every(p => p.discarded || !!p.pos)) {
+      const picture = finishedLayer();
+      const checkpoint = {
+        clock: G.clock,
+        frontier: Math.max(G.frontier, G.level + 1),
+        tower: towerRecord(picture),
+        bin: binSnapshot()
+      };
+      G.mode = 'cleared'; G.modeT = 0;
+      G.picture = picture; G.frontier = checkpoint.frontier;
+      clearClock = checkpoint.clock;
+      persistClear(checkpoint).then(saved => { picture.saved = saved; });
+      saveClearRecords(checkpoint);
+      say(''); controls(); cutUI();
+    } else {
+      G.mode = 'dispose'; G.modeT = 0;
+      for (const p of G.pieces) if (!p.pos && p.state === 'rack') setMood(p, p.isPart ? 'hurt' : 'sad');
+      say(); SND.armed && SND.armed(); controls(); cutUI();
+    }
+  }
 }
 function leaveBeat() {
   G.mode = 'play'; G.modeT = 0;
@@ -4378,11 +4418,77 @@ function say(key, flash = false, duration = 2.0) {
 function updateCount() { $('#count').innerHTML = '▦ ' + filled() + ' <small>/ ' + cellCount() + '</small>'; }
 function controls() {
   const busy = !!G.hold || !!G.dropping || !!(G.cut && G.cut.mode === 'anim');
+  $('#shapeBtn').disabled = !(G.mode === 'play' && !!G.selected && !busy && !G.cut);
   $('#undoBtn').disabled = !G.moves.length || G.discarded > 0 || busy || !!G.cut || !(G.mode === 'play' || G.mode === 'dispose');
   $('#helpBtn').disabled = !(G.mode === 'play') || isFull() || busy;
   $('#redoBtn').disabled = !(G.mode === 'play' || G.mode === 'dispose') || busy;
   cutUI();
 }
+
+// Shape editor: reshape a piece by changing its occupied grid cells while
+// preserving its total area and requiring one connected shape.
+const SHAPE_GRID_SIZE = 7;
+let shapeEditPiece = null, shapeEditCells = new Set(), shapeEditOriginalCount = 0;
+function shapeKey(x,y){ return x+','+y; }
+function shapeCellsConnected(cells){
+  if(!cells.length) return false;
+  const set=new Set(cells.map(([x,y])=>shapeKey(x,y))), seen=new Set(), stack=[cells[0]];
+  while(stack.length){ const [x,y]=stack.pop(), k=shapeKey(x,y); if(seen.has(k)) continue; seen.add(k);
+    for(const [nx,ny] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]){const nk=shapeKey(nx,ny);if(set.has(nk)&&!seen.has(nk))stack.push([nx,ny]);}
+  }
+  return seen.size===cells.length;
+}
+function renderShapeEditor(){
+  const grid=$('#shapeGrid'); grid.innerHTML='';
+  for(let y=0;y<SHAPE_GRID_SIZE;y++) for(let x=0;x<SHAPE_GRID_SIZE;x++){
+    const b=document.createElement('button'); b.type='button'; b.className='shape-cell'+(shapeEditCells.has(shapeKey(x,y))?' on':'');
+    b.setAttribute('aria-label',`row ${y+1}, column ${x+1}`);
+    b.addEventListener('click',()=>{
+      const k=shapeKey(x,y);
+      if(shapeEditCells.has(k)) shapeEditCells.delete(k);
+      else if(shapeEditCells.size<shapeEditOriginalCount) shapeEditCells.add(k);
+      renderShapeEditor();
+    });
+    grid.appendChild(b);
+  }
+  $('#shapeCount').textContent=`Squares: ${shapeEditCells.size} / ${shapeEditOriginalCount}`;
+  $('#shapeApply').disabled=shapeEditCells.size!==shapeEditOriginalCount || !shapeCellsConnected([...shapeEditCells].map(k=>k.split(',').map(Number)));
+}
+function openShapeEditor(){
+  const p=G.selected;
+  if(!p || G.mode!=='play' || G.hold || G.cut) return;
+  shapeEditPiece=p; shapeEditOriginalCount=p.cells.length; shapeEditCells=new Set();
+  const minX=Math.min(...p.cells.map(c=>c[0])), minY=Math.min(...p.cells.map(c=>c[1]));
+  const maxX=Math.max(...p.cells.map(c=>c[0])), maxY=Math.max(...p.cells.map(c=>c[1]));
+  const w=maxX-minX+1,h=maxY-minY+1, offX=Math.floor((SHAPE_GRID_SIZE-w)/2),offY=Math.floor((SHAPE_GRID_SIZE-h)/2);
+  for(const [x,y] of p.cells) shapeEditCells.add(shapeKey(x-minX+offX,y-minY+offY));
+  renderShapeEditor(); $('#shapeDlg').classList.add('open'); $('#shapeDlg').setAttribute('aria-hidden','false');
+}
+function closeShapeEditor(){ $('#shapeDlg').classList.remove('open'); $('#shapeDlg').setAttribute('aria-hidden','true'); shapeEditPiece=null; }
+function applyShapeEditor(){
+  const p=shapeEditPiece; if(!p) return;
+  const cells=[...shapeEditCells].map(k=>k.split(',').map(Number));
+  if(cells.length!==shapeEditOriginalCount || !shapeCellsConnected(cells)) return;
+  const minX=Math.min(...cells.map(c=>c[0])), minY=Math.min(...cells.map(c=>c[1]));
+  const next=cells.map(([x,y])=>[x-minX,y-minY]);
+  const w=Math.max(...next.map(c=>c[0]))+1,h=Math.max(...next.map(c=>c[1]))+1;
+  if(p.pos && !fits({...p,cells:next,w,h},p.pos.x,p.pos.y)){ say('hint.occupied',true); return; }
+  const old=p.m, oldPos=old.root.position.clone(), oldQuat=old.root.quaternion.clone(), oldScale=old.root.scale.clone();
+  const oldShadowPos=old.shadow.position.clone(), oldShadowVisible=old.shadow.visible;
+  p.cells=next; p.w=w; p.h=h;
+  disposeModel(p); buildModel(p);
+  p.m.root.position.copy(oldPos); p.m.root.quaternion.copy(oldQuat); p.m.root.scale.copy(oldScale);
+  p.m.shadow.position.copy(oldShadowPos); p.m.shadow.visible=oldShadowVisible;
+  if(p.pos){ const wp=gridWorld(p,p.pos); p.wp.set(wp.x,0,wp.z); p.m.root.position.set(wp.x,0,wp.z); p.m.root.scale.setScalar(BOARD.cs); p.sc=BOARD.cs; }
+  else { p.m.root.position.copy(oldPos); p.m.root.scale.copy(oldScale); }
+  G.moves.push({p,prev:p.pos?{...p.pos}:null});
+  closeShapeEditor(); updateCount(); controls(); say(); SND.place&&SND.place(p);
+}
+$('#shapeBtn').addEventListener('click',()=>{SND.unlock();openShapeEditor();});
+$('#shapeApply').addEventListener('click',applyShapeEditor);
+$('#shapeCancel').addEventListener('click',closeShapeEditor);
+$('#shapeDlg').addEventListener('click',e=>{if(e.target===$('#shapeDlg'))closeShapeEditor();});
+
 $('#undoBtn').addEventListener('click', () => { SND.unlock(); undo(); });
 $('#helpBtn').addEventListener('click', () => {
   SND.unlock(); if (G.mode !== 'play' || isFull()) return;
