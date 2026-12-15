@@ -1,17 +1,12 @@
-CAP NHAT BLOCK PUZZLE V11 LEN GITHUB
+BLOCK PUZZLE — V12 GHOST + AUTO-EXPAND TOGGLE FIX
 
-1) Mo repository Test1 tren Chrome va dang nhap GitHub.
-2) Mo tab Code > Add file > Upload files.
-3) Giai nen ZIP nay. Tai TAT CA file ben trong len thu muc goc repository, thay file cu.
-4) Dam bao index.html va sw.js nam truc tiep o thu muc goc (khong nam trong thu muc con).
-5) Commit changes va cho GitHub Pages deploy xong.
-6) Tren Chrome Android, vao Site settings > Storage > Clear data cho serenedarkburhlmao.github.io, sau do mo lai website.
+Replace the repository root files with the contents of this ZIP. Keep the same root structure.
 
-THAY DOI V11
-- Cong tac auto-expand hien ro tren Pause, ngay tren Resume, co trang thai ON/OFF va luu lai.
-- Ban co chi mo rong ve phia tren; canh duoi duoc giu co dinh, khu vuc xep manh khong bi day xuong.
-- Shape Editor tu co gian kich thuoc o theo man hinh; khi hinh qua rong thi co the cuon ca ngang lan doc.
-- Vi tri cuon Shape duoc giu sau moi lan them/xoa o.
-- Giu nguyen Shape Editor khong gioi han so o, chap nhan cac cum tach roi/cheo goc.
-- Giu bo sinh manh co loi giai nguyen manh, khong bat buoc cat hay Shape.
-- Service worker cache: block-puzzle-shape-v11.
+Changes:
+- Invalid placement ghost is hidden; only a valid placement preview is shown. This removes the persistent red invalid-placement patch while dragging.
+- Pause menu auto-expand control is explicitly visible and reports ON/OFF.
+- ON expands the board when a piece is dropped beyond the top or side edges; OFF keeps the board size fixed and rejects off-board drops.
+- Service worker cache is V12; navigation requests revalidate against GitHub Pages to avoid showing a stale app shell.
+- Service worker registration requests updateViaCache:none and checks for updates.
+
+After upload, commit all files. Wait for GitHub Pages deployment. Then close existing game tabs and reopen the site.

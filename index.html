@@ -140,6 +140,7 @@ html:lang(zh){font-family:system-ui,sans-serif}
   :is(html:lang(ja),html:lang(en)) .brand h1{display:none}
 }
 #titleDlg .card,#pauseDlg .card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
+#pauseDlg #autoExpandToggle{display:flex!important;visibility:visible!important;opacity:1!important;position:relative;z-index:2;min-height:54px;flex-shrink:0}
 .expand-toggle{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px;padding:12px 13px!important;width:100%;border:1.5px solid #d8b98e!important;border-radius:14px!important;background:#fff2d9;color:#76513a;text-align:left;cursor:pointer;box-shadow:0 2px 0 #ead2b0;font:inherit}
 .expand-toggle>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
 .expand-toggle strong{font-size:14px;font-weight:800}
@@ -217,8 +218,8 @@ html:lang(zh){font-family:system-ui,sans-serif}
 </div>
 <div class="dialog" id="pauseDlg"><div class="card">
   <p class="sub" id="pauseSub">레벨 1</p><h2 data-i18n="pause">일시정지</h2>
-  <button id="autoExpandToggle" class="expand-toggle" type="button" aria-pressed="true">
-    <span><strong>Tự mở rộng bàn cờ</strong><small id="autoExpandState">ĐANG BẬT · Thả mảnh ngoài bàn để mở rộng</small></span>
+  <button id="autoExpandToggle" class="expand-toggle" type="button" aria-pressed="true" aria-label="Bật hoặc tắt tự mở rộng bàn cờ">
+    <span><strong>TỰ MỞ RỘNG BÀN CỜ</strong><small id="autoExpandState">ON · Thả mảnh ra ngoài cạnh trên hoặc hai bên để mở rộng</small></span>
     <span class="toggle-pill" aria-hidden="true"><i></i></span>
   </button>
   <button class="primary" id="resumeBtn" data-i18n="resume">계속하기</button>
@@ -2083,16 +2084,21 @@ function syncAutoExpandToggle() {
   const el = $('#autoExpandToggle'); if (!el) return;
   const on = autoExpandEnabled();
   el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  el.dataset.enabled = on ? 'true' : 'false';
   const state = $('#autoExpandState');
-  if (state) state.textContent = on ? 'ĐANG BẬT · Thả mảnh ngoài bàn để mở rộng' : 'ĐANG TẮT · Bàn cờ giữ nguyên kích thước';
+  if (state) state.textContent = on
+    ? 'ON · Thả mảnh ra ngoài cạnh trên hoặc hai bên để mở rộng'
+    : 'OFF · Bàn giữ nguyên kích thước; mảnh ngoài bàn sẽ bị trả về';
 }
 const autoExpandToggle = $('#autoExpandToggle');
 if (autoExpandToggle) {
   syncAutoExpandToggle();
-  autoExpandToggle.addEventListener('click', () => {
+  autoExpandToggle.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
     const next = !autoExpandEnabled();
     try { localStorage.setItem('bp.autoExpand', next ? 'on' : 'off'); } catch (e) { }
-    syncAutoExpandToggle(); SND.ui && SND.ui();
+    syncAutoExpandToggle();
+    if (typeof SND !== 'undefined' && SND.ui) SND.ui();
   });
 }
 function expandBoardToFit(p, x, y) {
@@ -2681,7 +2687,7 @@ function dragTo(cx, cy) {
   const off = h.touch ? Math.min(1, dist / 40) * Math.min(90, stageEl.clientHeight * 0.1) : 0;
   const lift = 0.55;
   const aim = planeHit(cx, cy - off, BOARD.surf + lift + TOP * cs);
-  if (!aim) return;
+  if (!aim) { h.raw = null; h.cand = null; hideGhost(p); return; }
   const gx = aim.x / cs + n / 2, gz = aim.z / cs + n / 2;
   const edge = Math.hypot(Math.max(0, -gx, gx - n), Math.max(0, -gz, gz - n));
   const expandReach = Math.max(3.5, Math.max(p.w,p.h)+1); const blend = isFull() ? 0 : smooth(1 - edge / expandReach);
@@ -2710,8 +2716,10 @@ function dragTo(cx, cy) {
   const x = (wx - p.w / 2 * sc) / cs + n / 2, y = (wz - p.h / 2 * sc) / cs + n / 2;
   h.raw = h.overBoard ? { x: Math.round(x), y: Math.round(y) } : null;
   h.cand = h.overBoard ? localDrop(p, x, y, h.cand) : null;
-  const raw = h.raw;
-  showGhost(p, h.cand || raw, !!h.cand);
+  // A red ghost is confusing and can look like a persistent error patch.
+  // Show a placement preview only when the complete piece fits; otherwise clear it.
+  if (h.cand) showGhost(p, h.cand, true);
+  else hideGhost(p);
 }
 function endDrag(cx, cy, cancelled) {
   const h = G.hold;
@@ -4829,7 +4837,7 @@ boot(await openClearRecord());
 $('#startBtn').disabled = false;
 requestAnimationFrame(frame);
 // test hooks (harmless in production)
-window.__bp = { meatTex: ci => meatTextures(ci), meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
+window.__bp = { meatTex: ci => meatTextures(ci), meatCount: () => meatCache.size, G, BINS, TOWER, STAIN, SMEAR, addStain, saveStains, drawSmears, addSmear, juiceBurst, BOARD, nextLevel, updateLift, BOARD_cs: () => BOARD.cs, autoExpandEnabled, syncAutoExpandToggle, setupLevel, startIntro, isFull, fits, gridWorld, putDown, startDrop, nextLevel, screenOf, BIN, camera, levelSpec, buildPuzzle, SND, resize, computeLayout, findHint, enterCutMode, chooseCutTarget, startCutFx, seamFromStroke, planeHit, cutPlaneY, saveBin, binLevelStart, towerCam, setCam, setMood, drawFace,
   manual(v) { MANUAL = v; last = performance.now(); },
   advance(sec, fps = 60) { const n = Math.max(1, Math.round(sec * fps)); for (let i = 0; i < n; i++) if (!G.paused) tick(1 / fps); renderer.render(scene, camera); },
   render() { renderer.render(scene, camera); } };
@@ -4840,7 +4848,7 @@ window.__bp = { meatTex: ci => meatTextures(ci), meatCount: () => meatCache.size
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Offline cache registration failed:', err));
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => reg.update().catch(() => {})).catch(err => console.warn('Offline cache registration failed:', err));
   });
 }
 </script>
